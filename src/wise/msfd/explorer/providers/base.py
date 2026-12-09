@@ -36,6 +36,7 @@ from wise.msfd.explorer.serializers import (
     serialize_cell,
     serialize_grouped_multi_cell,
     serialize_multi_cell,
+    serialize_transformed_cell,
     to_text,
 )
 
@@ -1081,6 +1082,12 @@ class BaseProvider(object):
             elif column.format == 'multi':
                 out[column.key] = serialize_multi_cell(
                     value, column.separator
+                )
+            elif column.format == 'transformed':
+                # legacy transforms (TRANSFORMS) may return ItemList rows
+                # whose string form is HTML; serialize them as plain items
+                out[column.key] = serialize_transformed_cell(
+                    value, column.source
                 )
             elif column.format == 'grouped_multi':
                 out[column.key] = serialize_grouped_multi_cell(value)

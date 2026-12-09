@@ -84,6 +84,78 @@ def is_empty(value):
     return False
 
 
+def _item_rows(value):
+    """Normalize a legacy transform result into a ``(code, label)`` list.
+
+    Handles the shapes ``common_split_transform`` can return: an ``ItemList``
+    of ``ItemLabel`` rows (packed cell), a bare ``ItemLabel`` (single value)
+    and a plain string (nothing was transformed).
+
+    ``ItemLabel`` subclasses ``tuple``, so the pair is unpacked directly; the
+    duck-typed fallback keeps this working if a label instance ever stops
+    being tuple-like.
+    """
+    rows = getattr(value, 'rows', None)
+
+    if rows is None:
+        rows = [value]
+
+    out = []
+
+    for row in rows:
+        if isinstance(row, (tuple, list)) and len(row) == 2:
+            code, label = row
+        elif hasattr(row, 'name') and hasattr(row, 'title'):
+            code, label = row.name, row.title
+        elif isinstance(row, str):
+            code = label = row
+        else:
+            continue
+
+        code = (code or '').strip()
+        label = (label or '').strip()
+
+        if code or label:
+            out.append((code, label or code))
+
+    return out
+
+
+def serialize_transformed_cell(value, field_name=None):
+    """Serialize a cell whose legacy transform may return ``ItemList`` rows.
+
+    ``TRANSFORMS['GEScomponent']`` and friends split a semicolon packed cell
+    into a list of ``ItemLabel`` pairs; their string form is legacy HTML, so
+    serializing that string would leak ``<em title=...>`` markup into the
+    frontend. This turns the pairs into the plain ``{raw, text, tooltip,
+    items}`` shape of :func:`serialize_multi_cell` instead: one bullet per
+    token, the codes kept as the tooltip whenever a label differs.
+    """
+    if is_empty(value):
+        return {'raw': None, 'text': None, 'tooltip': None, 'items': None,
+                'empty': True}
+
+    rows = _item_rows(value)
+
+    if rows:
+        labels = [label for _, label in rows]
+        codes = [code for code, _ in rows]
+        text = u', '.join(labels)
+        tooltip = (u'; '.join(codes)
+                   if labels != codes and any(codes) else None)
+
+        return {
+            'raw': as_json_value(value),
+            'text': text or None,
+            'tooltip': tooltip,
+            'items': labels or None,
+            'empty': not text,
+        }
+
+    # a single value that no transform touched: the plain cell shape
+    return serialize_cell(value, field_name)
+
+
 def serialize_cell(value, field_name=None,
                    blacklist_labels=(), transforms=None):
     """Serialize one database value into a ``{raw, text, tooltip, empty}`` dict.
