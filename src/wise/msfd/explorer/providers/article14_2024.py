@@ -24,6 +24,10 @@ from wise.msfd.explorer.providers.base import (
 )
 from wise.msfd.explorer.providers.groups import EXCEPTIONS
 from wise.msfd.explorer.providers.shared import SHARED_FACETS
+from wise.msfd.explorer.providers.status_labels import (
+    EXCEPTION_TYPE,
+    exception_type_label,
+)
 
 
 class Article14Cycle2024Provider(BaseProvider):
@@ -61,7 +65,7 @@ class Article14Cycle2024Provider(BaseProvider):
         Column('Exception_name', 'Exception name', 'Exception_name',
                expandable=True, min_width=240),
         Column('ExceptionType', 'Exception type', 'ExceptionType',
-               min_width=170),
+               min_width=170, labels=EXCEPTION_TYPE),
         Column('GESachieved', 'GES achieved', 'GESachieved', min_width=160),
         Column('ExceptionReason', 'Exception reason', 'ExceptionReason',
                expandable=True, min_width=240),
@@ -109,6 +113,7 @@ class Article14Cycle2024Provider(BaseProvider):
             'exception_type',
             'Exception type',
             'ExceptionType',
+            labeler=exception_type_label,
             group=EXCEPTIONS,
         ),
     )

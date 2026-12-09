@@ -354,6 +354,54 @@ def test_all_rows_download():
     assert len(data['rows']) == 2
 
 
+def test_status_labels_shorten_reported_values():
+    from wise.msfd.explorer.providers.base import BaseProvider, Column
+    from wise.msfd.explorer.providers.status_labels import (
+        EXCEPTION_TYPE,
+        MEASURE_IMPLEMENTATION_STATUS,
+        exception_type_label,
+        measure_status_label,
+    )
+
+    def cell(raw):
+        return {'raw': raw, 'text': raw, 'tooltip': None, 'empty': False}
+
+    status_column = Column(
+        'ImplementationStatus', 'Implementation status',
+        labels=MEASURE_IMPLEMENTATION_STATUS)
+    type_column = Column(
+        'ExceptionType', 'Exception type', labels=EXCEPTION_TYPE)
+
+    # the long 2024 phrases are shortened, the reported value stays as tooltip
+    out = BaseProvider.apply_column_labels(
+        cell('Implementation not started'), status_column)
+    assert out['text'] == 'Not started'
+    assert out['tooltip'] == 'Implementation not started'
+    assert out['raw'] == 'Implementation not started'
+
+    assert BaseProvider.apply_column_labels(
+        cell('Art. 14(1)(e)'), type_column)['text'] == 'Natural conditions'
+
+    # trailing whitespace does not defeat the lookup
+    assert BaseProvider.apply_column_labels(
+        cell('Measure ongoing '), status_column)['text'] == 'Ongoing'
+
+    # an unknown value is shown exactly as reported
+    unmapped = cell('Something new')
+    assert BaseProvider.apply_column_labels(unmapped, status_column) is unmapped
+
+    # a column without a map is untouched
+    plain = cell('Anything')
+    assert BaseProvider.apply_column_labels(
+        plain, Column('Other', 'Other')) is plain
+
+    # the facet labelers use the same short text, so the filter option and
+    # the card badge agree
+    assert measure_status_label('Measure implemented') == 'Implemented'
+    assert exception_type_label('Art. 14(1)(b)') == 'Natural causes'
+    assert exception_type_label('Unmapped') == 'Unmapped'
+
+
 def main():
     seed()
     tests = [value for name, value in sorted(globals().items())

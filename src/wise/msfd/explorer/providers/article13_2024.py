@@ -27,6 +27,10 @@ from wise.msfd.explorer.providers.groups import (
     PROGRAMMES_OF_MEASURES,
 )
 from wise.msfd.explorer.providers.shared import SHARED_FACETS
+from wise.msfd.explorer.providers.status_labels import (
+    MEASURE_IMPLEMENTATION_STATUS,
+    measure_status_label,
+)
 
 
 class Article13Cycle2024Provider(BaseProvider):
@@ -68,7 +72,8 @@ class Article13Cycle2024Provider(BaseProvider):
                min_width=160),
         Column('UpdateType', 'Update type', 'UpdateType', min_width=140),
         Column('ImplementationStatus', 'Implementation status',
-               'ImplementationStatus', min_width=170),
+               'ImplementationStatus', min_width=170,
+               labels=MEASURE_IMPLEMENTATION_STATUS),
         Column('GEScomponent', 'Descriptor (GES component)', 'GEScomponent',
                format='multi', separator=';', min_width=160),
         Column('RelevantKTMs', 'KTM / typology', 'RelevantKTMs',
@@ -160,6 +165,7 @@ class Article13Cycle2024Provider(BaseProvider):
             'implementation_status',
             'Implementation status',
             'ImplementationStatus',
+            labeler=measure_status_label,
             group=PROGRAMMES_OF_MEASURES,
         ),
         Facet(
