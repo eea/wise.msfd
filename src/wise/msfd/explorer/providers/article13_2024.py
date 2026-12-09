@@ -21,14 +21,12 @@ from wise.msfd.explorer.providers.base import (
     Column,
     Facet,
     MultiValueFacet,
-    TextFacet,
 )
 from wise.msfd.explorer.providers.groups import (
     ASSESSMENT,
-    LOCATION,
     PROGRAMMES_OF_MEASURES,
 )
-from wise.msfd.explorer.serializers import country_label, glossary_label
+from wise.msfd.explorer.providers.shared import SHARED_FACETS
 
 
 class Article13Cycle2024Provider(BaseProvider):
@@ -141,47 +139,15 @@ class Article13Cycle2024Provider(BaseProvider):
     )
 
     # Facets are declared in group order: the Filters panel renders one band
-    # per group (see ``providers/groups.py``). The descriptor, KTM and marine
-    # reporting unit facets are shared with the Article 14 provider and
-    # receive the same selections.
-    facets = (
-        Facet(
-            'member_states',
-            'Country',
-            'CountryCode',
-            labeler=country_label,
-            group=LOCATION,
-        ),
-        Facet(
-            'region_subregions',
-            'Region and Subregion',
-            'RegionSubregion',
-            labeler=glossary_label,
-            group=LOCATION,
-        ),
-        # ``GEScomponent`` may pack several codes into one cell joined by
-        # ``;``, hence the multi-value facet (it also matches single values).
-        MultiValueFacet(
-            'descriptor',
-            'Descriptor',
-            'GEScomponent',
-            separator=';',
-            group=ASSESSMENT,
-        ),
+    # per group (see ``providers/groups.py``). The country, region, descriptor
+    # and marine reporting unit facets come from ``shared.py`` (Article 14
+    # declares the same ones); the rest are measures only.
+    facets = SHARED_FACETS + (
         MultiValueFacet(
             'ktm_typology',
             'KTM / typology',
             'RelevantKTMs',
             separator=';',
-            group=ASSESSMENT,
-        ),
-        # The mockup renders the marine reporting unit filter as a single
-        # free-text search field ("Search...").
-        TextFacet(
-            'mru',
-            'Marine reporting unit',
-            'MarineReportingUnit',
-            placeholder='Search by marine reporting unit...',
             group=ASSESSMENT,
         ),
         Facet(

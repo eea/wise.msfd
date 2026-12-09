@@ -21,14 +21,9 @@ from wise.msfd.explorer.providers.base import (
     Column,
     Facet,
     MultiValueFacet,
-    TextFacet,
 )
-from wise.msfd.explorer.providers.groups import (
-    ASSESSMENT,
-    EXCEPTIONS,
-    LOCATION,
-)
-from wise.msfd.explorer.serializers import country_label, glossary_label
+from wise.msfd.explorer.providers.groups import EXCEPTIONS
+from wise.msfd.explorer.providers.shared import SHARED_FACETS
 
 
 class Article14Cycle2024Provider(BaseProvider):
@@ -106,42 +101,10 @@ class Article14Cycle2024Provider(BaseProvider):
     )
 
     # Facets are declared in group order: the Filters panel renders one band
-    # per group (see ``providers/groups.py``). The descriptor, KTM and marine
-    # reporting unit facets are shared with the Article 13 provider and
-    # receive the same selections.
-    facets = (
-        Facet(
-            'member_states',
-            'Country',
-            'CountryCode',
-            labeler=country_label,
-            group=LOCATION,
-        ),
-        Facet(
-            'region_subregions',
-            'Region and Subregion',
-            'RegionSubregion',
-            labeler=glossary_label,
-            group=LOCATION,
-        ),
-        # ``GEScomponent`` may pack several codes into one cell joined by
-        # ``;``, hence the multi-value facet (it also matches single values).
-        MultiValueFacet(
-            'descriptor',
-            'Descriptor',
-            'GEScomponent',
-            separator=';',
-            group=ASSESSMENT,
-        ),
-        # The mockup renders the marine reporting unit filter as a single
-        # free-text search field ("Search...").
-        TextFacet(
-            'mru',
-            'Marine reporting unit',
-            'MarineReportingUnit',
-            placeholder='Search by marine reporting unit...',
-            group=ASSESSMENT,
-        ),
+    # per group (see ``providers/groups.py``). The country, region, descriptor
+    # and marine reporting unit facets come from ``shared.py`` (Article 13
+    # declares the same ones); the exception type is exceptions only.
+    facets = SHARED_FACETS + (
         Facet(
             'exception_type',
             'Exception type',
