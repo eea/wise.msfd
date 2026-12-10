@@ -18,6 +18,10 @@ from wise.msfd.explorer.providers.article9_2018 import (
     Article9Cycle2018Provider)
 from wise.msfd.explorer.providers.article9_2024 import (
     Article9Cycle2024Provider)
+from wise.msfd.explorer.providers.article13_2024 import (
+    Article13Cycle2024Provider)
+from wise.msfd.explorer.providers.article14_2024 import (
+    Article14Cycle2024Provider)
 from wise.msfd.explorer.providers.article19_2012 import (
     Article19Cycle2012Provider)
 from wise.msfd.explorer.providers.article19_2018 import (
@@ -35,6 +39,8 @@ PROVIDERS = (
     Article9Cycle2012Provider,
     Article9Cycle2018Provider,
     Article9Cycle2024Provider,
+    Article13Cycle2024Provider,
+    Article14Cycle2024Provider,
     Article19Cycle2012Provider,
     Article19Cycle2018Provider,
     Article19Cycle2020Provider,

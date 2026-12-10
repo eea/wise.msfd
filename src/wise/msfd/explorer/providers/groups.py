@@ -67,3 +67,9 @@ UNIT = Group('unit', u'Marine reporting unit', order=30)
 LEGISLATION = Group('legislation', u'Legislation', order=40)
 #: reported dates (the determination date, ...)
 TIME = Group('time', u'Date', order=50)
+#: the measures reported under Article 13 (programmes of measures)
+PROGRAMMES_OF_MEASURES = Group(
+    'programmes-of-measures', u'Programmes of Measures filters', order=60
+)
+#: the exceptions reported under Article 14
+EXCEPTIONS = Group('exceptions', u'Exceptions filters', order=70)

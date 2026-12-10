@@ -25,6 +25,7 @@ from sqlalchemy import and_, func, literal, or_
 from wise.msfd import db
 from wise.msfd.db import threadlocals
 from wise.msfd.explorer.providers.groups import group_payload
+from wise.msfd.explorer.providers.status_labels import relabel
 from wise.msfd.explorer.serializers import (
     format_area,
     format_date,
@@ -94,11 +95,11 @@ class Column(object):
 
     __slots__ = ('key', 'label', 'source', 'align', 'format', 'static',
                  'hidden', 'expandable', 'min_width', 'separator',
-                 'max_items', '_sortable')
+                 'max_items', 'labels', '_sortable')
 
     def __init__(self, key, label, source=None, align=None, format=None,
                  static=None, hidden=False, expandable=False, min_width=None,
-                 separator=';', max_items=None, sortable=True):
+                 separator=';', max_items=None, labels=None, sortable=True):
         self.key = key
         self.label = label
         self.source = source if source is not None else key
@@ -126,6 +127,13 @@ class Column(object):
             max_items = 10
 
         self.max_items = max_items
+        #: reported value -> short display label. Some reported values are
+        #: long, self describing phrases (``Implementation not started``) that
+        #: read badly where space is tight (the record cards, the facet
+        #: options); the reported value stays the cell's raw value and tooltip,
+        #: only the display text is shortened. ``None`` shows the value as
+        #: reported.
+        self.labels = labels
 
     @property
     def sortable(self):
@@ -1098,7 +1106,39 @@ class BaseProvider(object):
                     self.cell_transforms,
                 )
 
+            out[column.key] = self.apply_column_labels(
+                out[column.key], column
+            )
+
         return out
+
+    @staticmethod
+    def apply_column_labels(cell, column):
+        """Swap a cell's display text for the column's short label.
+
+        The reported value is kept as both ``raw`` and ``tooltip``, so the
+        long phrase the Member State filed is still reachable (the frontend
+        shows it on hover and in the expanded record) while the card badge and
+        the facet options show the short label. Columns without a ``labels``
+        map are returned untouched.
+        """
+        labels = getattr(column, 'labels', None)
+
+        if not labels:
+            return cell
+
+        raw = cell.get('raw')
+        label = relabel(labels, raw)
+
+        if label is None or label == cell.get('text'):
+            return cell
+
+        return dict(
+            cell,
+            text=label,
+            tooltip=raw if raw != label else cell.get('tooltip'),
+            empty=False,
+        )
 
     def build_summary(self):
         """Return the optional summary/insights payload for this provider.
