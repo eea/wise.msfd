@@ -57,7 +57,7 @@
 
           <h3>National Descriptors - Question weights per descriptor</h3>
 
-          <table class="table as-table-overview table-striped" tal:repeat="art python: view.questions.items()">
+          <table class="table as-table-overview table-striped" tal:repeat="art python: view.questions_by_article.items()">
             <thead>
               <tr>
                 <th tal:content="python: art[0]">Artx</th>
@@ -79,7 +79,7 @@
 
           <h3>Regional Descriptors - Question weights per descriptor</h3>
 
-          <table class="table as-table-overview table-striped" tal:repeat="art python: view.questions_reg.items()">
+          <table class="table as-table-overview table-striped" tal:repeat="art python: view.questions_reg_by_article.items()">
             <thead>
               <tr>
                 <th tal:content="python: art[0]">Artx</th>

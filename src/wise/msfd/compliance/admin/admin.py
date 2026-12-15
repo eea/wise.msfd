@@ -182,8 +182,8 @@ class AdminScoring(BaseComplianceView, AssessmentDataMixin):
     name = 'admin-scoring'
     section = 'compliance-admin'
 
-    questions = NAT_DESC_QUESTIONS
-    questions_reg = REG_DESC_QUESTIONS
+    questions_by_article = NAT_DESC_QUESTIONS
+    questions_reg_by_article = REG_DESC_QUESTIONS
 
     DESCRIPTOR_CODE_MAP_2024 = {
         'D1.1': 'D1B',
@@ -440,10 +440,10 @@ class AdminScoring(BaseComplianceView, AssessmentDataMixin):
 
     def recalculate_scores(self):
         """recalculate_scores"""
-        # self.recalculate_score_for_objects(self.ndas, self.questions,
+        # self.recalculate_score_for_objects(self.ndas, self.questions_by_article,
         #                                    'national')
-        self.recalculate_score_for_objects(self.rdas, self.questions_reg,
-                                           'regional')
+        self.recalculate_score_for_objects(
+            self.rdas, self.questions_reg_by_article, 'regional')
 
     def recalculate_scores_by_article(self):
         """recalculate_scores_by_article"""
@@ -479,7 +479,7 @@ class AdminScoring(BaseComplianceView, AssessmentDataMixin):
                 ]
 
             self.recalculate_score_for_objects(
-                objects, self.questions, 'national')
+                objects, self.questions_by_article, 'national')
 
         if section == 'regional':
             objects = [
@@ -489,7 +489,7 @@ class AdminScoring(BaseComplianceView, AssessmentDataMixin):
             ]
 
             self.recalculate_score_for_objects(
-                objects, self.questions_reg, 'regional')
+                objects, self.questions_reg_by_article, 'regional')
 
         alsoProvides(self.request, IDisableCSRFProtection)
 

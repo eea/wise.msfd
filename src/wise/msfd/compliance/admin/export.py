@@ -482,7 +482,7 @@ class ExportArt9Criteria(AdminScoring):
 
     def _get_question(self, question_id, article_title):
         """Return the Art9-2024 definition for a question id"""
-        questions = self.questions.get(article_title, [])
+        questions = self.questions_by_article.get(article_title, [])
         for q in questions:
             if q.id == question_id:
                 return q
