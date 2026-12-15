@@ -524,7 +524,7 @@ class RangeFacet(object):
         selected = provider.selected(self.name)
         null_count = (
             session.query(func.count())
-            .filter(*conditions, self.null_condition(provider))
+            .filter(*(conditions + [self.null_condition(provider)]))
             .scalar()
         )
 
