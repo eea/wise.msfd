@@ -53,24 +53,26 @@ class TranslationCallback(BrowserView):
 
     def _handle_v2(self):
         """Handle a v2 JSON callback body."""
+        body = self.request.get('BODY', '')
         try:
-            body = self.request.get('BODY', '')
             payload = json.loads(body)
         except (ValueError, TypeError):
             logger.error('Cannot parse v2 callback JSON body')
-            return '{}'
+            payload = None
+            valid = False
+        else:
+            valid = isinstance(payload, dict)
+            if not valid:
+                logger.error('v2 callback body is not a JSON object: %r', payload)
 
-        if not isinstance(payload, dict):
-            logger.error('v2 callback body is not a JSON object: %r', payload)
-            return '{}'
+        if valid:
+            default_language = None
+            try:
+                default_language = ITranslationContext(self.context).language
+            except Exception:  # pylint: disable=broad-except
+                pass
 
-        default_language = None
-        try:
-            default_language = ITranslationContext(self.context).language
-        except Exception:  # pylint: disable=broad-except
-            pass
-
-        handle_callback(payload, default_language=default_language)
+            handle_callback(payload, default_language=default_language)
 
         return '{}'
 

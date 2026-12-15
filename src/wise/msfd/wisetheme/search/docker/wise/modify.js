@@ -1,4 +1,4 @@
-descr_values = {
+var descr_values = {
   "D1":"Biodiversity",
   "D2":"NIS",
   "D3":"Commercial fish",

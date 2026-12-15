@@ -1,8 +1,8 @@
 (function(window, document, $){
   function makeSelect(parent, data, title) {
-    $d = $("<div>");
+    var $d = $("<div>");
     $d.append($("<label>").text(title));
-    $select = $("<select>");
+    var $select = $("<select>");
     $(data).each(function(){
       var $opt = $("<option>")
         .attr('value', this.u)
