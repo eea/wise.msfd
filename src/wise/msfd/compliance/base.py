@@ -2,7 +2,7 @@
 from __future__ import absolute_import
 import logging
 from collections import namedtuple
-from datetime import datetime
+from datetime import datetime, timezone
 
 import lxml.etree
 from sqlalchemy.orm import aliased
@@ -730,7 +730,7 @@ class BaseComplianceView(BrowserView, BasePublicPage, SecurityMixin):
             return None
 
         last_seen = float(last_seen[:10] + '.' + last_seen[10:])
-        dt = datetime.utcfromtimestamp(last_seen)
+        dt = datetime.fromtimestamp(last_seen, tz=timezone.utc)
 
         latest_from_folders = []
 
@@ -757,6 +757,11 @@ class BaseComplianceView(BrowserView, BasePublicPage, SecurityMixin):
 
         if not latest:
             return None
+
+        # utcdatetime() returns a naive datetime in UTC; make it aware
+        # so it can be compared with dt
+        if latest.tzinfo is None:
+            latest = latest.replace(tzinfo=timezone.utc)
 
         return latest > dt
 
