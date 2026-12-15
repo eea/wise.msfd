@@ -1,4 +1,10 @@
 (function ($) {
+  function escapeHtml(str) {
+    var div = document.createElement('div');
+    div.textContent = str;
+    return div.innerHTML;
+  }
+
   $.fn.isInViewport = function () {
     var elementTop = $(this).offset().top;
     var elementBottom = elementTop + $(this).outerHeight();
@@ -82,7 +88,7 @@
     var url = "./@@ast-comments?q=" + qid + "&thread_id=" + threadId;
     $.get(url, function (text) {
       //console.log('getting comments from url', url);
-      $el.html(text);
+      $el.html(escapeHtml(text));
       colorComments();
       setupAccordions($el);
     });
@@ -126,7 +132,7 @@
           };
           $.post(url, data, function (text) {
             setCommentCookie();
-            $comel.html(text);
+            $comel.html(escapeHtml(text));
             colorComments();
             setupAccordions($el);
           });
@@ -211,7 +217,7 @@
 
       $.post(url, data, function (text) {
         setCommentCookie();
-        $comel.html(text);
+        $comel.html(escapeHtml(text));
         $textarea.val("");
         colorComments();
         setupAccordions($comel);
@@ -405,7 +411,7 @@
     $("i.question-intro").click(function () {
       var questionIntroText = $(this).data().text;
       var questionId = $(this).data().questionid;
-      $("#question-intro .modal-body").html(questionIntroText);
+      $("#question-intro .modal-body").text(questionIntroText);
       $("#question-intro .modal-title .modal-question-id").text(questionId);
     });
   }
@@ -443,7 +449,7 @@
 
       $.post(url, $(this).serialize(), function (text) {
         setCommentCookie();
-        $comel.html(text);
+        $comel.html(escapeHtml(text));
         colorComments();
         setupAccordions($el);
         $("#edit-comment-modal *").css("cursor", "default");

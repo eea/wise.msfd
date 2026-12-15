@@ -27,7 +27,7 @@ CRESTEDDUCK_HOST = env('CRESTEDDUCK_HOST', '')
 CRESTEDDUCK_DOMAIN = env('CRESTEDDUCK_DOMAIN', '')
 CRESTEDDUCK_USER = env('CRESTEDDUCK_USER', '')
 CRESTEDDUCK_PASSWORD = env('CRESTEDDUCK_PASSWORD', '')
-DSN = env('MSFDURI', 'mssql+pymssql://SA:bla3311!@msdb')  # ?charset=utf8mb4
+DSN = env('MSFDURI', '')
 USE_MOCKSESSION = env('USE_MOCKSESSION', False)
 DBS = {
     '2012': env('MSFD_db_default', 'MarineDB_public'),
