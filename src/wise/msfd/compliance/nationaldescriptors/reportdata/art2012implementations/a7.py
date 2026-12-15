@@ -6,7 +6,11 @@ from lxml.etree import fromstring
 
 from Products.Five.browser.pagetemplatefile import \
     ViewPageTemplateFile as Template
-from wise.msfd.data import get_report_filename, get_xml_report_data
+from wise.msfd.data import (
+    ReportDataError,
+    get_report_filename,
+    get_xml_report_data,
+)
 from wise.msfd.translation import retrieve_translation
 from wise.msfd.utils import (Item, RawRow, RelaxedNodeEmpty)
 
@@ -187,7 +191,7 @@ class Article7(BaseArticle2012):
     def auto_translate(self):
         try:
             self.setup_data()
-        except AssertionError:
+        except ReportDataError:
             return
 
         translatables = self.context.TRANSLATABLES

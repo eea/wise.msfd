@@ -24,6 +24,10 @@ from .utils import current_date, timeit
 logger = logging.getLogger('wise.msfd')
 
 
+class ReportDataError(Exception):
+    """Raised when the XML report data cannot be prepared or fetched."""
+
+
 ART13_FIX_FILENAME = re.compile(r'^[0-9]{2}\-')
 
 
@@ -641,11 +645,14 @@ LIMIT 1""" % (filename, country_filter)
             filename_from_url = splitted[-1]
             if filename == filename_from_url:
                 urls.append(url)
-
-        assert len(urls) == 1
     except:
         logger.exception('Got an error in querying SPARQL endpoint for '
                          'filename url: %s', filename)
+        return ''
+
+    if len(urls) != 1:
+        logger.error('Unexpected number of matches (%d) for '
+                     'filename url: %s', len(urls), filename)
         return ''
 
     logger.info("Got file with url: %s", urls[0])
@@ -701,7 +708,9 @@ def get_xml_report_data(filename, country_code=''):
         if not os.path.isdir(xmldir):
             os.mkdir(xmldir)
 
-    assert '..' not in filename     # need better security?
+    if '..' in filename:
+        # need better security?
+        raise ReportDataError("Invalid report filename: %s" % filename)
 
     filename = filename.replace('%2C', ',')
     fpath = os.path.join(xmldir, filename)
@@ -727,7 +736,9 @@ def get_xml_report_data(filename, country_code=''):
     else:
         logger.info("Using cached XML file: %s", fpath)
 
-    assert text, "Report data could not be fetched %s" % url
+    if not text:
+        raise ReportDataError(
+            "Report data could not be fetched %s" % url)
 
     return text
 
