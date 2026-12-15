@@ -16,6 +16,14 @@ from .base import BaseRegComplianceView, BaseRegDescRow
 from .utils import (compoundrow, compoundrow2012, newline_separated_itemlist,
                     simple_itemlist)
 
+LITERAL = u"{} ({})"
+FMT_0_1_OF_2_OR_3_1F = u"{0} ({1} of {2}, or {3:.1f}%)"
+NO_THEME = 'No theme'
+FMT_0_1_OR_2_0_1F = u"{0} ({1} or {2:0.1f}%)"
+NOT_ASSESSED = 'Not assessed'
+OR_0_1F = u"{} ({} or {:0.1f}%)"
+ID = '{}_ID'
+
 
 class RegDescA82018Row(BaseRegDescRow):
     year = '2018'
@@ -34,7 +42,7 @@ class RegDescA82018Row(BaseRegDescRow):
 
         for feature in all_features:
             if feature not in themes_fromdb:
-                all_themes['No theme'].append(feature)
+                all_themes[NO_THEME].append(feature)
 
                 continue
 
@@ -68,7 +76,7 @@ class RegDescA82018Row(BaseRegDescRow):
                         continue
 
                     label = self.get_label_for_value(feature)
-                    val = u"{} ({})".format(label, cnt)
+                    val = LITERAL.format(label, cnt)
                     value.append(val)
 
                 values.append(simple_itemlist(value))
@@ -121,7 +129,7 @@ class RegDescA82018Row(BaseRegDescRow):
 
                     if elements:
                         value.append(
-                            u"{} ({})".format(crit, len(elements))
+                            LITERAL.format(crit, len(elements))
                         )
 
                 value = value or self.not_rep
@@ -177,7 +185,7 @@ class RegDescA82018Row(BaseRegDescRow):
 
             for elem_source in element_sources:
                 found = [x for x in data if x == elem_source]
-                value.append(u"{} ({})".format(elem_source, len(found)))
+                value.append(LITERAL.format(elem_source, len(found)))
 
             values.append(simple_itemlist(value))
 
@@ -225,7 +233,7 @@ class RegDescA82018Row(BaseRegDescRow):
                         for x in (self.get_label_for_value(param), param_other)
                         if x
                     ]
-                    _vals.append(u"{} ({})".format(" - ".join(_filtered), cnt))
+                    _vals.append(LITERAL.format(" - ".join(_filtered), cnt))
 
                 if data:
                     value = simple_itemlist(_vals)
@@ -306,7 +314,7 @@ class RegDescA82018Row(BaseRegDescRow):
                     ]
 
                     if found:
-                        value.append(u"{} ({})".format(
+                        value.append(LITERAL.format(
                             threshold_source, len(found))
                         )
 
@@ -404,7 +412,7 @@ class RegDescA82018Row(BaseRegDescRow):
                     ]
 
                     if found:
-                        value.append(u"{} ({})".format(
+                        value.append(LITERAL.format(
                             self.get_label_for_value(value_unit), len(found))
                         )
                 for value_unit in value_units_other:
@@ -419,7 +427,7 @@ class RegDescA82018Row(BaseRegDescRow):
                     ]
 
                     if found:
-                        value.append(u"{} ({})".format(
+                        value.append(LITERAL.format(
                             self.get_label_for_value(value_unit), len(found))
                         )
 
@@ -566,7 +574,7 @@ class RegDescA82018Row(BaseRegDescRow):
         values = []
         param_achievs = self.get_unique_values('ParameterAchieved')
         order = ['Yes', 'Yes, based on low risk', 'No', 'Unknown',
-                 'Not assessed']
+                 NOT_ASSESSED]
         param_achievs = sorted(param_achievs,
                                key=lambda t: self._sortkey(t, order))
 
@@ -638,7 +646,7 @@ class RegDescA82018Row(BaseRegDescRow):
         crit_stats = self.get_unique_values('CriteriaStatus')
         order = ['Good', 'Good, based on low risk',
                  'Contributes to assessment of another criterion / ele',
-                 'Not good', 'Unknown', 'Not assessed']
+                 'Not good', 'Unknown', NOT_ASSESSED]
 
         crit_stats = sorted(crit_stats, key=lambda t: self._sortkey(t, order))
 
@@ -663,7 +671,7 @@ class RegDescA82018Row(BaseRegDescRow):
                 total = len(data)
                 percentage = total and (found / float(total)) * 100 or 0
 
-                text = u"{0} ({1} or {2:0.1f}%)".format(
+                text = FMT_0_1_OR_2_0_1F.format(
                     crit_stat, found, percentage
                 )
                 value.append(text)
@@ -680,7 +688,7 @@ class RegDescA82018Row(BaseRegDescRow):
         values = []
         elem_stats = self.get_unique_values('ElementStatus')
         order = ['Good', 'Good, based on low risk',
-                 'Not good', 'Unknown', 'Not assessed']
+                 'Not good', 'Unknown', NOT_ASSESSED]
 
         elem_stats = sorted(elem_stats, key=lambda t: self._sortkey(t, order))
 
@@ -705,7 +713,7 @@ class RegDescA82018Row(BaseRegDescRow):
                 total = len(data)
                 percentage = total and (found / float(total)) * 100 or 0
 
-                text = u"{0} ({1} or {2:0.1f}%)".format(
+                text = FMT_0_1_OR_2_0_1F.format(
                     elem, found, percentage
                 )
                 value.append(text)
@@ -742,7 +750,7 @@ class RegDescA82018Row(BaseRegDescRow):
                 total = len(data)
                 percentage = total and (found / float(total)) * 100 or 0
 
-                text = u"{0} ({1} or {2:0.1f}%)".format(
+                text = FMT_0_1_OR_2_0_1F.format(
                     param, found, percentage
                 )
                 value.append(text)
@@ -816,7 +824,7 @@ class RegDescA82018Row(BaseRegDescRow):
                 total = len(data)
                 percentage = total and (found / float(total)) * 100 or 0
 
-                text = u"{0} ({1} or {2:0.1f}%)".format(
+                text = FMT_0_1_OR_2_0_1F.format(
                     crit, found, percentage
                 )
                 value.append(text)
@@ -892,7 +900,7 @@ class RegDescA82018Row(BaseRegDescRow):
 
                 percent = data and (float(found) / len(data) * 100) or 0
                 value.append(
-                    u"{0} ({1} of {2}, or {3:.1f}%)".format(
+                    FMT_0_1_OF_2_OR_3_1F.format(
                         ges_extent, found, total, percent)
                 )
 
@@ -930,7 +938,7 @@ class RegDescA82018Row(BaseRegDescRow):
 
                 percent = data and (float(found) / len(data) * 100) or 0
                 value.append(
-                    u"{0} ({1} of {2}, or {3:.1f}%)".format(
+                    FMT_0_1_OF_2_OR_3_1F.format(
                         ges_extent, found, total, percent)
                 )
             values.append(simple_itemlist(value))
@@ -965,7 +973,7 @@ class RegDescA82018Row(BaseRegDescRow):
 
                 percent = data and (float(found) / len(data) * 100) or 0
                 value.append(
-                    u"{0} ({1} of {2}, or {3:.1f}%)".format(
+                    FMT_0_1_OF_2_OR_3_1F.format(
                         ges_extent, found, total, percent)
                 )
 
@@ -1042,7 +1050,7 @@ class RegDescA82018Row(BaseRegDescRow):
                 total = len(data)
                 percentage = total and (found / float(total)) * 100 or 0
 
-                text = u"{0} ({1} or {2:0.1f}%)".format(
+                text = FMT_0_1_OR_2_0_1F.format(
                     period, found, percentage
                 )
                 value.append(text)
@@ -1081,7 +1089,7 @@ class RegDescA82018Row(BaseRegDescRow):
                 total = len(pressures)
                 percentage = total and (found / float(total)) * 100 or 0
 
-                text = u"{0} ({1} or {2:0.1f}%)".format(
+                text = FMT_0_1_OR_2_0_1F.format(
                     pressure, found, percentage
                 )
                 value.append(text)
@@ -1225,7 +1233,7 @@ class RegDescA82012(BaseRegComplianceView):
 
         for feature in all_features:
             if feature not in themes_fromdb:
-                all_themes['No theme'].append(feature)
+                all_themes[NO_THEME].append(feature)
 
                 continue
 
@@ -1252,7 +1260,7 @@ class RegDescA82012(BaseRegComplianceView):
                     if not data:
                         continue
 
-                    val = u"{} ({})".format(feature, len(data))
+                    val = LITERAL.format(feature, len(data))
                     value.append(val)
 
                 values.append(newline_separated_itemlist(value))
@@ -1286,7 +1294,7 @@ class RegDescA82012(BaseRegComplianceView):
 
         for feature in all_features:
             if feature not in themes_fromdb:
-                all_themes['No theme'].append(feature)
+                all_themes[NO_THEME].append(feature)
 
                 continue
 
@@ -1313,7 +1321,7 @@ class RegDescA82012(BaseRegComplianceView):
                     if not data:
                         continue
 
-                    val = u"{} ({})".format(feature, len(data))
+                    val = LITERAL.format(feature, len(data))
                     value.append(val)
 
                 values.append(newline_separated_itemlist(value))
@@ -1430,7 +1438,7 @@ class RegDescA82012(BaseRegComplianceView):
 
             for baseline in set(data):
                 count_ = len([x for x in data if x == baseline])
-                value.append(u"{} ({})".format(baseline, count_))
+                value.append(LITERAL.format(baseline, count_))
 
             values.append(newline_separated_itemlist(value))
 
@@ -1466,7 +1474,7 @@ class RegDescA82012(BaseRegComplianceView):
                 count_ = len([x for x in data if x == suminfo])
                 percent = total and (count_ / float(total)) * 100 or 0.0
 
-                value.append(u"{} ({} or {:0.1f}%)".format(
+                value.append(OR_0_1F.format(
                     suminfo, count_, percent)
                 )
 
@@ -1503,7 +1511,7 @@ class RegDescA82012(BaseRegComplianceView):
                 count_ = len([x for x in data if x == suminfo])
                 percent = total and (count_ / float(total)) * 100 or 0.0
 
-                value.append(u"{} ({} or {:0.1f}%)".format(
+                value.append(OR_0_1F.format(
                     suminfo, count_, percent)
                 )
 
@@ -1534,7 +1542,7 @@ class RegDescA82012(BaseRegComplianceView):
                 count_ = len([x for x in data if x == suminfo])
                 percent = total and (count_ / float(total)) * 100 or 0.0
 
-                value.append(u"{} ({} or {:0.1f}%)".format(
+                value.append(OR_0_1F.format(
                     suminfo, count_, percent)
                 )
 
@@ -1616,7 +1624,7 @@ class RegDescA82012(BaseRegComplianceView):
             if mc_meta is None:
                 continue
 
-            col_id = '{}_ID'.format(table)
+            col_id = ID.format(table)
             base_ids = [getattr(x, col_id) for x in self.base_data[table]]
 
             _, res = db.get_all_records(
@@ -1643,7 +1651,7 @@ class RegDescA82012(BaseRegComplianceView):
             if not mc_act:
                 continue
 
-            col_id = '{}_ID'.format(table)
+            col_id = ID.format(table)
             base_ids = [getattr(x, col_id) for x in self.base_data[table]]
 
             _, res = db.get_all_records_join(
@@ -1674,7 +1682,7 @@ class RegDescA82012(BaseRegComplianceView):
             if not mc:
                 continue
 
-            col_id = '{}_ID'.format(table)
+            col_id = ID.format(table)
             base_ids = [
                 getattr(x, col_id)
 
@@ -1839,7 +1847,7 @@ class RegDescA82012(BaseRegComplianceView):
             if not mc:
                 continue
 
-            col_id = '{}_ID'.format(table)
+            col_id = ID.format(table)
             base_ids = [getattr(x, col_id) for x in self.base_data[table]]
 
             _, res = db.get_all_records(

@@ -32,6 +32,8 @@ from wise.msfd.explorer.providers.status_labels import (
     measure_status_label,
 )
 
+C_2024_REPORTING_EXERCISE = '2024 reporting exercise'
+
 
 class Article13Cycle2024Provider(BaseProvider):
     """Measures reported under Article 13 for the 2024-2030 exercise."""
@@ -39,8 +41,8 @@ class Article13Cycle2024Provider(BaseProvider):
     article = '13'
     article_slug = 'programmes-of-measures-progress-of-pom'
     cycle = '2024'
-    cycle_label = '2024 reporting exercise'
-    cycle_display = '2024 reporting exercise'
+    cycle_label = C_2024_REPORTING_EXERCISE
+    cycle_display = C_2024_REPORTING_EXERCISE
     record_title = 'Article 13 (Programmes of Measures)'
     session_name = '2024'
 
@@ -139,7 +141,7 @@ class Article13Cycle2024Provider(BaseProvider):
         Column(
             'ReportingPeriod',
             'Reporting period',
-            static='2024 reporting exercise',
+            static=C_2024_REPORTING_EXERCISE,
             min_width=160,
         ),
     )

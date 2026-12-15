@@ -211,7 +211,7 @@ class RegionForm(EmbeddedForm):
     fields = Fields(interfaces.IRegionSubregions)
     fields['region_subregions'].widgetFactory = CheckBoxFieldWidget
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         return MemberStatesForm(self, self.request)
 
 
@@ -219,7 +219,7 @@ class MemberStatesForm(EmbeddedForm):
     fields = Fields(interfaces.IMemberStates)
     fields['member_states'].widgetFactory = CheckBoxFieldWidget
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         return AreaTypesForm(self, self.request)
 
 
@@ -228,7 +228,7 @@ class AreaTypesForm(EmbeddedForm):
     fields = Fields(interfaces.IAreaTypes)
     fields['area_types'].widgetFactory = CheckBoxFieldWidget
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         main_form = self.get_main_form().name
 
         if main_form == 'marine-units':
@@ -261,7 +261,7 @@ class MarineUnitIDsForm(EmbeddedForm):
     fields = Fields(IMarineUnitIDsSelect)
     fields['marine_unit_ids'].widgetFactory = CheckBoxFieldWidget
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         data = self.get_main_form().data
         klass = get_form(data['article'])
 

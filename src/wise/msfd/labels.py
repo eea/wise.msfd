@@ -11,6 +11,8 @@ from pkg_resources import resource_filename
 
 from . import db, sql, sql2018
 
+WISE_MSFD = 'wise.msfd'
+
 COMMON_LABELS = {}                        # vocabulary of labels
 
 # Collection of label fixes, where the description/title for a value
@@ -178,13 +180,13 @@ DISPLAY_LABELS = {
     }
 }
 
-logger = logging.getLogger('wise.msfd')
+logger = logging.getLogger(WISE_MSFD)
 
 
 def _extract_from_csv():
     """_extract_from_csv"""
     labels = {}
-    csv_f = resource_filename('wise.msfd',
+    csv_f = resource_filename(WISE_MSFD,
                               'data/MSFDreporting_TermLists.csv')
 
     with open(csv_f, 'rt') as csvfile:
@@ -202,7 +204,7 @@ def _extract_from_csv():
 def _extract_ktm():
     """_extract_ktm"""
     labels = {}
-    csv_f = resource_filename('wise.msfd',
+    csv_f = resource_filename(WISE_MSFD,
                               'data/KTM.csv')
 
     with open(csv_f, 'rt') as csvfile:
@@ -221,7 +223,7 @@ def _extract_ktm():
 def _parse_art11_2020_labels():
     """_parse_art11_2020_labels"""
     labels = defaultdict(dict)
-    csv_f = resource_filename('wise.msfd',
+    csv_f = resource_filename(WISE_MSFD,
                               'data/MSFD_Art11_2020_Enumerations_v3_2.csv')
 
     with open(csv_f, 'rt') as csvfile:
@@ -248,7 +250,7 @@ def _extract_from_xsd(fpath):
     # """
 
     lines = []
-    xsd_f = resource_filename('wise.msfd', fpath)
+    xsd_f = resource_filename(WISE_MSFD, fpath)
 
     e = parse(xsd_f)
 
@@ -307,7 +309,7 @@ def get_human_labels():
 def parse_codelists_file():
     """ Parse the msfd2018-codelists.json file
     """
-    jsonf = resource_filename('wise.msfd',
+    jsonf = resource_filename(WISE_MSFD,
                               'data/msfd2018-codelists.json')
     with open(jsonf) as f:
         d = json.load(f)

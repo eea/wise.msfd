@@ -264,10 +264,12 @@ class A2018Art10FeaturesForm(EmbeddedForm):
     fields = Fields(interfaces.IFeatures)
     fields['feature'].widgetFactory = CheckBoxFieldWidget
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         return A2018Art10GesComponentsForm(self, self.request)
 
     def get_available_ges_components(self):
+        # Not available for this article: GES components are not
+        # reported separately in the 2018 Art 10 form.
         pass
 
 
@@ -275,14 +277,14 @@ class A2018Art10GesComponentsForm(EmbeddedForm):
     fields = Fields(interfaces.IGESComponents)
     fields['ges_component'].widgetFactory = CheckBoxFieldWidget
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         return A2018MarineUnitID(self, self.request)
 
 
 class A2018MarineUnitID(MarineUnitIDSelectForm):
     mapper_class = MSFD4GeographicalAreaID
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         return A2018Art10Display(self, self.request)
 
     def default_marine_unit_id(self):
@@ -357,8 +359,10 @@ class A2018Article10(EmbeddedForm):
     fields = Fields(interfaces.ICountryCode)
     fields['member_states'].widgetFactory = CheckBoxFieldWidget
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         return A2018Art10FeaturesForm(self, self.request)
 
     def get_available_features(self):
+        # Not available for this article: features are not
+        # reported separately in the 2018 Art 10 form.
         pass

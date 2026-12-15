@@ -5,6 +5,13 @@ from zope.schema import Choice, Int, List
 
 from ..interfaces import IEmbeddedForm
 
+REPORT_TYPE = u"Report Type"
+MARINE_REPORTING_UNIT = u"Marine Reporting Unit"
+REPORTING_PERIOD = u"Reporting period"
+GES_COMPONENT = u"GES Component"
+REGION_AND_SUBREGION = u"Region and Subregion"
+REPORT_TYPE_2 = u"Report type"
+
 
 class IItemDisplayForm(IEmbeddedForm):
     data_template = Attribute(u"Template to be used to show item data")
@@ -24,26 +31,26 @@ class IItemDisplayForm(IEmbeddedForm):
 
 
 class IArticleSelectA8(Interface):
-    article = Choice(title=u"Report type",
+    article = Choice(title=REPORT_TYPE_2,
                      required=False,
                      default='',
                      vocabulary="wise_search_articles_a8")
 
 
 class IReportingPeriodSelectA8(Interface):
-    reporting_period = Choice(title=u"Reporting period",
+    reporting_period = Choice(title=REPORTING_PERIOD,
                               required=False,
                               vocabulary="wise_search_reporting_period_a8")
 
 
 class IReportingPeriodSelectA9(Interface):
-    reporting_period = Choice(title=u"Reporting period",
+    reporting_period = Choice(title=REPORTING_PERIOD,
                               required=False,
                               vocabulary="wise_search_reporting_period_a9")
 
 
 class IReportingPeriodSelectA10(Interface):
-    reporting_period = Choice(title=u"Reporting period",
+    reporting_period = Choice(title=REPORTING_PERIOD,
                               required=False,
                               vocabulary="wise_search_reporting_period_a10")
 
@@ -57,7 +64,7 @@ class IRecordSelect(Interface):
 
 class IRegionSubregions(Interface):
     region_subregions = List(
-        title=u"Region and Subregion",
+        title=REGION_AND_SUBREGION,
         value_type=Choice(vocabulary="wise_search_region_subregions"),
         required=False,
     )
@@ -118,7 +125,7 @@ class IA81Form(Interface):
 
 class IStartArticle13(Interface):
     reporting_period = Choice(
-        title=u"Reporting period",
+        title=REPORTING_PERIOD,
         vocabulary="wise_search_a13_reporting_period",
         required=False,
     )
@@ -126,7 +133,7 @@ class IStartArticle13(Interface):
 
 class IStartArticle14(Interface):
     reporting_period = Choice(
-        title=u"Reporting period",
+        title=REPORTING_PERIOD,
         vocabulary="wise_search_a14_reporting_period",
         required=False,
     )
@@ -134,7 +141,7 @@ class IStartArticle14(Interface):
 
 class IStartArticles1314(Interface):
     reporting_period = Choice(
-        title=u"Reporting period",
+        title=REPORTING_PERIOD,
         vocabulary="wise_search_a1314_reporting_period",
         required=False,
     )
@@ -142,7 +149,7 @@ class IStartArticles1314(Interface):
 
 class IReportType2016(Interface):
     report_type = Choice(
-        title=u"Report Type",
+        title=REPORT_TYPE,
         vocabulary="wise_search_a2016_report_types",
         required=False,
     )
@@ -150,7 +157,7 @@ class IReportType2016(Interface):
 
 class IReportType2022(Interface):
     report_type = Choice(
-        title=u"Report Type",
+        title=REPORT_TYPE,
         vocabulary="wise_search_a1314_report_types",
         required=False,
     )
@@ -158,7 +165,7 @@ class IReportType2022(Interface):
 
 class IReportType2024(Interface):
     report_type = Choice(
-        title=u"Report Type",
+        title=REPORT_TYPE,
         vocabulary="wise_search_a2024_report_types",
         required=False,
     )
@@ -166,7 +173,7 @@ class IReportType2024(Interface):
 
 class IArticles1314Region(Interface):
     region_subregions = List(
-        title=u"Region and Subregion",
+        title=REGION_AND_SUBREGION,
         value_type=Choice(vocabulary="wise_search_a1314_regions"),
         required=False,
     )
@@ -207,7 +214,7 @@ class IA1314UniqueCodes(Interface):
 
 class IA2012GesComponentsArt9(Interface):
     ges_components = List(
-        title=u"GES Component",
+        title=GES_COMPONENT,
         required=False,
         value_type=Choice(vocabulary="wise_search_a2012_ges_components_art9")
     )
@@ -215,7 +222,7 @@ class IA2012GesComponentsArt9(Interface):
 
 class IA2012GesComponentsArt10(Interface):
     ges_components = List(
-        title=u"GES Component",
+        title=GES_COMPONENT,
         required=False,
         value_type=Choice(vocabulary="wise_search_a2012_ges_components_art10")
     )
@@ -223,7 +230,7 @@ class IA2012GesComponentsArt10(Interface):
 
 class IStartArticle18(Interface):
     reporting_period = Choice(
-        title=u"Reporting period",
+        title=REPORTING_PERIOD,
         vocabulary='wise_search_a18_reporting_period',
         required=False
     )
@@ -256,14 +263,14 @@ class IStartArticle4(Interface):
 # Articles 8, 9, 10
 # 2018 reporting year
 class IArticleSelectA82018(Interface):
-    article = Choice(title=u"Report type",
+    article = Choice(title=REPORT_TYPE_2,
                      required=False,
                      default='',
                      vocabulary="wise_search_articles_a8_2018")
 
 
 class IArticleSelectA82024(Interface):
-    article = Choice(title=u"Report type",
+    article = Choice(title=REPORT_TYPE_2,
                      required=False,
                      default='',
                      vocabulary="wise_search_articles_a8_2024")
@@ -279,7 +286,7 @@ class ICountryCode2024A8(Interface):
 
 class IGESComponents2024A8(Interface):
     ges_component = List(
-        title=u"GES Component",
+        title=GES_COMPONENT,
         required=False,
         value_type=Choice(vocabulary="wise_search_a2024_ges_component_a8")
     )
@@ -295,7 +302,7 @@ class IFeatures2024A8(Interface):
 
 class IMarineUnit2024A8(Interface):
     marine_unit_id = List(
-        title=u"Marine Reporting Unit",
+        title=MARINE_REPORTING_UNIT,
         required=False,
         value_type=Choice(vocabulary="wise_search_a2024_marine_reporting_unit_a8")
     )
@@ -311,7 +318,7 @@ class ICountryCode2024A9(Interface):
 
 class IGESComponents2024A9(Interface):
     ges_component = List(
-        title=u"GES Component",
+        title=GES_COMPONENT,
         required=False,
         value_type=Choice(vocabulary="wise_search_a2024_ges_component_a9")
     )
@@ -327,7 +334,7 @@ class IFeatures2024A9(Interface):
 
 class IMarineUnit2024A9(Interface):
     marine_unit_id = List(
-        title=u"Marine Reporting Unit",
+        title=MARINE_REPORTING_UNIT,
         required=False,
         value_type=Choice(vocabulary="wise_search_a2024_marine_reporting_unit_a9")
     )
@@ -351,7 +358,7 @@ class ICountryCode2024A18(Interface):
 
 class IGESComponents2024A10(Interface):
     ges_component = List(
-        title=u"GES Component",
+        title=GES_COMPONENT,
         required=False,
         value_type=Choice(vocabulary="wise_search_a2024_ges_component_a10")
     )
@@ -367,7 +374,7 @@ class IFeatures2024A10(Interface):
 
 class IMarineUnit2024A10(Interface):
     marine_unit_id = List(
-        title=u"Marine Reporting Unit",
+        title=MARINE_REPORTING_UNIT,
         required=False,
         value_type=Choice(vocabulary="wise_search_a2024_marine_reporting_unit_a10")
     )
@@ -391,7 +398,7 @@ class ICountryCode2018Art9(Interface):
 
 class IGESComponentsA9(Interface):
     ges_component = List(
-        title=u"GES Component",
+        title=GES_COMPONENT,
         required=False,
         value_type=Choice(vocabulary="wise_search_a2018_ges_component_art9")
     )
@@ -407,14 +414,14 @@ class IFeatures(Interface):
 
 class IGESComponents(Interface):
     ges_component = List(
-        title=u"GES Component",
+        title=GES_COMPONENT,
         required=False,
         value_type=Choice(vocabulary="wise_search_a2018_ges_component")
     )
 
 class IGESComponentsA132022(Interface):
     ges_component = List(
-        title=u"GES Component",
+        title=GES_COMPONENT,
         required=False,
         value_type=Choice(vocabulary="wise_search_ges_component_a132022")
     )
@@ -422,7 +429,7 @@ class IGESComponentsA132022(Interface):
 
 class IGESComponentsA142022(Interface):
     ges_component = List(
-        title=u"GES Component",
+        title=GES_COMPONENT,
         required=False,
         value_type=Choice(vocabulary="wise_search_ges_component_a142022")
     )
@@ -430,7 +437,7 @@ class IGESComponentsA142022(Interface):
 
 class IReportTypeArt9(Interface):
     report_type = Choice(
-        title=u"Report type",
+        title=REPORT_TYPE_2,
         required=False,
         default='',
         vocabulary="wise_search_report_type_a9"
@@ -439,7 +446,7 @@ class IReportTypeArt9(Interface):
 
 class IReportTypeArt10(Interface):
     report_type = Choice(
-        title=u"Report type",
+        title=REPORT_TYPE_2,
         required=False,
         default='',
         vocabulary="wise_search_report_type_a10"
@@ -472,7 +479,7 @@ class IIndicatorsFeature(Interface):
 
 class IIndicatorsGesComponent(Interface):
     ges_component = List(
-        title=u"GES Component",
+        title=GES_COMPONENT,
         required=False,
         value_type=Choice(vocabulary="wise_search_a2018_ges_component_ind")
     )
@@ -480,7 +487,7 @@ class IIndicatorsGesComponent(Interface):
 
 class IMarineUnit2018(Interface):
     marine_unit_id = List(
-        title=u"Marine Reporting Unit",
+        title=MARINE_REPORTING_UNIT,
         required=False,
         value_type=Choice(vocabulary="wise_search_a2018_marine_reporting_unit")
     )
@@ -506,7 +513,7 @@ class IMonitoringSubprogramme(Interface):
 
 class IRegionSubregionsArt6(Interface):
     region_subregions = List(
-        title=u"Region and Subregion",
+        title=REGION_AND_SUBREGION,
         value_type=Choice(vocabulary="wise_search_region_subregions_art6"),
         required=False,
     )
@@ -514,7 +521,7 @@ class IRegionSubregionsArt6(Interface):
 
 class IGESComponentsA18(Interface):
     ges_component = List(
-        title=u"GES Component",
+        title=GES_COMPONENT,
         required=False,
         value_type=Choice(vocabulary="wise_search_a18_ges_component")
     )
@@ -522,7 +529,7 @@ class IGESComponentsA18(Interface):
 
 class IRegionSubregionsArt112020(Interface):
     region_subregions = List(
-        title=u"Region and Subregion",
+        title=REGION_AND_SUBREGION,
         value_type=Choice(vocabulary="wise_search_region_art112020"),
         required=False,
     )
@@ -552,7 +559,7 @@ class IArticle19ReportingPeriod(Interface):
 
 class IRegionSubregionsArt19(Interface):
     region_subregions = List(
-        title=u"Region and Subregion",
+        title=REGION_AND_SUBREGION,
         value_type=Choice(vocabulary="wise_search_region_subregions_art19"),
         required=False,
     )
@@ -579,7 +586,7 @@ class ICountryCode2024A19Ind(Interface):
 
 class IGESComponent2024A19Ind(Interface):
     ges_component = List(
-        title=u"GES Component",
+        title=GES_COMPONENT,
         required=False,
         value_type=Choice(
             vocabulary="wise_search_a2024_ges_component_a19_ind"

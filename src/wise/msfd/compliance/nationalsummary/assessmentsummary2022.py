@@ -35,6 +35,8 @@ from zope.interface import implementer
 
 from .base import BaseNatSummaryView
 
+LITERAL = "{} ({})"
+
 
 logger = logging.getLogger('wise.msfd')
 
@@ -320,22 +322,22 @@ class DescriptorLevelAssessments2022(BaseNatSummaryView):
             recommendations = _article_data.recommendations.output
 
             _adequacy = _article_data.phase_overall_scores.adequacy
-            adequacy = ("{} ({})".format(_adequacy['conclusion'][1],
+            adequacy = (LITERAL.format(_adequacy['conclusion'][1],
                                          _adequacy['conclusion'][0]),
                         _adequacy['color'])
 
             _completeness = _article_data.phase_overall_scores.completeness
-            completeness = ("{} ({})".format(_completeness['conclusion'][1],
+            completeness = (LITERAL.format(_completeness['conclusion'][1],
                                              _completeness['conclusion'][0]),
                             _completeness['color'])
 
             _coherence = _article_data.phase_overall_scores.coherence
-            coherence = ("{} ({})".format(_coherence['conclusion'][1],
+            coherence = (LITERAL.format(_coherence['conclusion'][1],
                                           _coherence['conclusion'][0]),
                          _coherence['color'])
 
             overall_score_2022 = (
-                "{} ({})".format(_article_data.overall_conclusion[1],
+                LITERAL.format(_article_data.overall_conclusion[1],
                                  _article_data.overall_conclusion[0]),
                 _article_data.overall_conclusion_color)
 
@@ -365,22 +367,22 @@ class DescriptorLevelAssessments2022(BaseNatSummaryView):
                 _article_data.recommendations, 'output', '-')
 
             _adequacy = _article_data.phase_overall_scores.adequacy
-            adequacy = ("{} ({})".format(_adequacy['conclusion'][1],
+            adequacy = (LITERAL.format(_adequacy['conclusion'][1],
                                          _adequacy['conclusion'][0]),
                         _adequacy['color'])
 
             _completeness = _article_data.phase_overall_scores.completeness
-            completeness = ("{} ({})".format(_completeness['conclusion'][1],
+            completeness = (LITERAL.format(_completeness['conclusion'][1],
                                              _completeness['conclusion'][0]),
                             _completeness['color'])
 
             _coherence = _article_data.phase_overall_scores.coherence
-            coherence = ("{} ({})".format(_coherence['conclusion'][1],
+            coherence = (LITERAL.format(_coherence['conclusion'][1],
                                           _coherence['conclusion'][0]),
                          _coherence['color'])
 
             overall_score_2022 = (
-                "{} ({})".format(_article_data.overall_conclusion[1],
+                LITERAL.format(_article_data.overall_conclusion[1],
                                  _article_data.overall_conclusion[0]),
                 _article_data.overall_conclusion_color)
 

@@ -145,7 +145,7 @@ class AssessmentAreas2018(BaseNatSummaryView):
             for d in descr_list:
                 try:
                     desc = get_descriptor(d).template_vars['title']
-                except:
+                except Exception:
                     desc = d
 
                 descr_list_norm.append(desc)
@@ -235,7 +235,7 @@ class AssessmentAreas2018(BaseNatSummaryView):
             for d in descr_list:
                 try:
                     desc = get_descriptor(d).template_vars['title']
-                except:
+                except Exception:
                     desc = d
 
                 descr_list_norm.append(desc)

@@ -16,6 +16,9 @@ from wise.msfd.compliance.interfaces import INationalDescriptorAssessment
 from plone.api.portal import get_tool
 from wise.msfd.compliance.scoring import OverallScores
 
+WISE_MSFD_NATIONALDESCRIPTORASSESSMENT = 'wise.msfd.nationaldescriptorassessment'
+TEXT_CSV = 'text/csv'
+
 
 class ExportScores2024CSV(AdminScoring):
     """Export 2024 scores as CSV"""
@@ -120,7 +123,7 @@ class ExportScores2024CSV(AdminScoring):
     def __call__(self):
         catalog = get_tool('portal_catalog')
         brains = catalog.unrestrictedSearchResults(
-            portal_type='wise.msfd.nationaldescriptorassessment',
+            portal_type=WISE_MSFD_NATIONALDESCRIPTORASSESSMENT,
         )
 
         rows = []
@@ -254,7 +257,7 @@ class ExportScores2024CSV(AdminScoring):
             output.write(text_output.getvalue().encode('utf-8'))
 
         output.seek(0)
-        self.request.response.setHeader('Content-Type', 'text/csv')
+        self.request.response.setHeader('Content-Type', TEXT_CSV)
         self.request.response.setHeader(
             'Content-Disposition',
             'attachment; filename=scores_2024.csv'
@@ -304,7 +307,7 @@ class ExportArt9Q5Q6CSV(AdminScoring):
     def __call__(self):
         catalog = get_tool('portal_catalog')
         brains = catalog.unrestrictedSearchResults(
-            portal_type='wise.msfd.nationaldescriptorassessment',
+            portal_type=WISE_MSFD_NATIONALDESCRIPTORASSESSMENT,
         )
 
         seen = set()
@@ -442,7 +445,7 @@ class ExportArt9Q5Q6CSV(AdminScoring):
             output.write(text_output.getvalue().encode('utf-8'))
 
         output.seek(0)
-        self.request.response.setHeader('Content-Type', 'text/csv')
+        self.request.response.setHeader('Content-Type', TEXT_CSV)
         self.request.response.setHeader(
             'Content-Disposition',
             'attachment; filename={}'.format(self.FILENAME)
@@ -532,7 +535,7 @@ class ExportArt9Criteria(AdminScoring):
     def __call__(self):
         catalog = get_tool('portal_catalog')
         brains = catalog.unrestrictedSearchResults(
-            portal_type='wise.msfd.nationaldescriptorassessment',
+            portal_type=WISE_MSFD_NATIONALDESCRIPTORASSESSMENT,
         )
 
         rows = []
@@ -645,7 +648,7 @@ class ExportArt9Criteria(AdminScoring):
             output.write(text_output.getvalue().encode('utf-8'))
 
         output.seek(0)
-        self.request.response.setHeader('Content-Type', 'text/csv')
+        self.request.response.setHeader('Content-Type', TEXT_CSV)
         self.request.response.setHeader(
             'Content-Disposition',
             'attachment; filename=art9_criteria_2024.csv'
@@ -725,7 +728,7 @@ class ExportSummary2024CSV(AdminScoring):
     def __call__(self):
         catalog = get_tool('portal_catalog')
         brains = catalog.unrestrictedSearchResults(
-            portal_type='wise.msfd.nationaldescriptorassessment',
+            portal_type=WISE_MSFD_NATIONALDESCRIPTORASSESSMENT,
         )
 
         entries = []
@@ -847,7 +850,7 @@ class ExportSummary2024CSV(AdminScoring):
             output.write(text_output.getvalue().encode('utf-8'))
 
         output.seek(0)
-        self.request.response.setHeader('Content-Type', 'text/csv')
+        self.request.response.setHeader('Content-Type', TEXT_CSV)
         self.request.response.setHeader(
             'Content-Disposition',
             'attachment; filename={}'.format(self.csv_filename)

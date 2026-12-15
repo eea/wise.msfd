@@ -26,6 +26,8 @@ from .introduction import (
     MarineWatersTable, ReportingAreasTable, REGIONS_SUBREGIONS)
 from .descriptor_assessments import RegDescriptorLevelAssessments
 
+PT_OVERVIEW_PRESS_MARINE_ENV_TABLE_PT = 'pt/overview-press-marine-env-table.pt'
+
 logger = logging.getLogger('wise.msfd')
 
 
@@ -273,7 +275,7 @@ class UsesHumanActivitiesPressures(RegionalDescriptorsSimpleTable,
                                    UsesHumanActivities):
     title = 'Uses and human activities, and associated pressures'
     _id = 'reg-overview-uses'
-    template = ViewPageTemplateFile('pt/overview-press-marine-env-table.pt')
+    template = ViewPageTemplateFile(PT_OVERVIEW_PRESS_MARINE_ENV_TABLE_PT)
     # features = FEATURES_DB_2018
 
     @property
@@ -333,7 +335,7 @@ class PressuresAffectingDescriptors(RegionalDescriptorsSimpleTable,
                                     PressureTableMarineEnv):
     title = 'Pressures affecting descriptors'
     _id = 'reg-overview-press'
-    template = ViewPageTemplateFile('pt/overview-press-marine-env-table.pt')
+    template = ViewPageTemplateFile(PT_OVERVIEW_PRESS_MARINE_ENV_TABLE_PT)
 
     @property
     def country_code(self):
@@ -374,7 +376,7 @@ class PressuresAffectingDescriptors(RegionalDescriptorsSimpleTable,
                             descr_obj = get_descriptor(descr)
                             descr = descr_obj.template_vars['title']
                             descr_name = descr_obj.name
-                        except:
+                        except Exception:
                             descr_name = descr
 
                         ccode = x[0]
@@ -540,7 +542,7 @@ class EnvironmentalTargets(RegionalDescriptorsSimpleTable,
                            PressureTableMarineEnv):
     title = 'Environmental targets on pressures'
     _id = 'reg-overview-env-target'
-    template = ViewPageTemplateFile('pt/overview-press-marine-env-table.pt')
+    template = ViewPageTemplateFile(PT_OVERVIEW_PRESS_MARINE_ENV_TABLE_PT)
 
     @property
     def country_code(self):
@@ -609,7 +611,7 @@ class EnvironmentalTargets(RegionalDescriptorsSimpleTable,
 class MeasuresPressures(RegionalDescriptorsSimpleTable, ProgrammesOfMeasures):
     title = 'Measures on pressures'
     _id = 'reg-overview-meas'
-    template = ViewPageTemplateFile('pt/overview-press-marine-env-table.pt')
+    template = ViewPageTemplateFile(PT_OVERVIEW_PRESS_MARINE_ENV_TABLE_PT)
 
     @property
     def country_code(self):
@@ -691,7 +693,7 @@ class ExceptionsGESAchieved(RegionalDescriptorsSimpleTable,
                             ExceptionsReported):
     title = 'Exceptions reported when targets or GES cannot be achieved'
     _id = 'reg-overview-exception'
-    template = ViewPageTemplateFile('pt/overview-press-marine-env-table.pt')
+    template = ViewPageTemplateFile(PT_OVERVIEW_PRESS_MARINE_ENV_TABLE_PT)
 
     @property
     def country_code(self):

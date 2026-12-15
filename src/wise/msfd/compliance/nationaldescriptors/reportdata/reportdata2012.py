@@ -46,6 +46,14 @@ from .utils import (serialize_rows, get_reportdata_key, date_format,
                     ReportingInformation, NSMAP, FILENAME_FIX)
 from .reportdata2018 import ReportData2020
 
+AUTO_TRANSLATION_INITIATED_PLEASE_REFRESH = "Auto-translation initiated, please refresh " "in a couple of minutes"
+WILL_RENDER_REPORT_FOR_S = "Will render report for: %s"
+ERROR_IN_GETTING_HTML_FACTSHEET_URL_S = "Error in getting HTML Factsheet URL %s"
+NO_FACTSHEET_URL_FILENAME_IS_R = "No factsheet url, filename is: %r"
+ERROR_IN_RENDERING_REPORT = "Error in rendering report"
+REPORT_DATA = "Report data"
+MANAGE_DOCUMENT = "/manage_document"
+
 logger = logging.getLogger("wise.msfd")
 
 
@@ -249,13 +257,13 @@ class ReportData2012(BaseView, BaseUtil):
                     try:
                         transl = get_translated(v, self.country_code) or v
                         worksheet.write(i, j + 1, transl)
-                    except:
+                    except Exception:
                         if hasattr(v, "rows") and v.rows:
                             try:
                                 v_rows = [text_type(x) for x in v.rows]
                                 worksheet.write(i, j + 1, "#".join(v_rows))
                                 continue
-                            except:
+                            except Exception:
                                 import pdb
 
                                 pdb.set_trace()
@@ -300,11 +308,11 @@ class ReportData2012(BaseView, BaseUtil):
 
             messages = IStatusMessage(self.request)
             messages.add(
-                "Auto-translation initiated, please refresh " "in a couple of minutes",
+                AUTO_TRANSLATION_INITIATED_PLEASE_REFRESH,
                 type="info",
             )
 
-        print(("Will render report for: %s" % self.article))
+        print((WILL_RENDER_REPORT_FOR_S % self.article))
         self.filename = filename = self.get_report_filename()
         factsheet = None
 
@@ -319,11 +327,11 @@ class ReportData2012(BaseView, BaseUtil):
                         (
                             f,
                             get_report_file_url(f, self.country_code)
-                            + "/manage_document",
+                            + MANAGE_DOCUMENT,
                         )
                         for f in filename
                     ]
-                except:
+                except Exception:
                     logger.exception("Error in getting HTML Factsheet URL)")
             else:
                 url = get_report_file_url(filename, self.country_code)
@@ -332,12 +340,12 @@ class ReportData2012(BaseView, BaseUtil):
                         factsheet = get_factsheet_url(url)
                     except Exception:
                         logger.exception(
-                            "Error in getting HTML Factsheet URL %s", url)
+                            ERROR_IN_GETTING_HTML_FACTSHEET_URL_S, url)
                 else:
                     logger.warning(
-                        "No factsheet url, filename is: %r", filename)
+                        NO_FACTSHEET_URL_FILENAME_IS_R, filename)
 
-                source_file = (filename, url + "/manage_document")
+                source_file = (filename, url + MANAGE_DOCUMENT)
 
         rep_info = self.get_reporting_information()
 
@@ -351,8 +359,8 @@ class ReportData2012(BaseView, BaseUtil):
         report_header = self.report_header_template(**report_header_data)
         try:
             report_data, report_data_rows = self.get_report_data()
-        except:
-            report_data, report_data_rows = "Error in rendering report", []
+        except Exception:
+            report_data, report_data_rows = ERROR_IN_RENDERING_REPORT, []
         trans_edit_html = self.translate_view()()
         self.report_html = report_header + report_data + trans_edit_html
 
@@ -420,12 +428,12 @@ class ReportData2014(ReportData2012):
     def _get_reporting_info(self, root):
         try:
             reporter = [root.attrib["Organisation"]]
-        except:
+        except Exception:
             reporter = ["Reporter not found"]
 
         try:
             date = [root.attrib["ReportingDate"]]
-        except:
+        except Exception:
             date = ["Date not found"]
 
         return reporter, date
@@ -502,23 +510,23 @@ class ReportData2014(ReportData2012):
 
             messages = IStatusMessage(self.request)
             messages.add(
-                "Auto-translation initiated, please refresh " "in a couple of minutes",
+                AUTO_TRANSLATION_INITIATED_PLEASE_REFRESH,
                 type="info",
             )
 
-        print(("Will render report for: %s" % self.article))
+        print((WILL_RENDER_REPORT_FOR_S % self.article))
 
         try:
             report_data, report_data_rows = self.get_report_data()
-        except:
-            report_data, report_data_rows = "Error in rendering report", []
+        except Exception:
+            report_data, report_data_rows = ERROR_IN_RENDERING_REPORT, []
 
         if not filename:
             report_data, report_data_rows = "No data reported", []
 
         factsheet = None
         multiple_source_files = True
-        source_file = [(f, f + "/manage_document") for f in filename]
+        source_file = [(f, f + MANAGE_DOCUMENT) for f in filename]
 
         rep_info = self.get_reporting_information(
             filename=filename and filename[0] or None
@@ -577,7 +585,7 @@ class ReportData2016(ReportData2012):
         #                                             # descriptors to D1
         #     assert self.descriptor == 'D1'
 
-        print(("Will render report for: %s" % self.article))
+        print((WILL_RENDER_REPORT_FOR_S % self.article))
 
         self.filename = filename = self.get_report_filename()
         self.fileurl = fileurl = get_report_fileurl_art131418_2016(
@@ -590,7 +598,7 @@ class ReportData2016(ReportData2012):
 
             messages = IStatusMessage(self.request)
             messages.add(
-                "Auto-translation initiated, please refresh " "in a couple of minutes",
+                AUTO_TRANSLATION_INITIATED_PLEASE_REFRESH,
                 type="info",
             )
 
@@ -604,12 +612,12 @@ class ReportData2016(ReportData2012):
                 factsheet = get_factsheet_url(fileurl)
             except Exception:
                 logger.exception(
-                    "Error in getting HTML Factsheet URL %s", fileurl)
+                    ERROR_IN_GETTING_HTML_FACTSHEET_URL_S, fileurl)
         else:
             logger.warning(
-                "No factsheet url, filename is: %r", filename)
+                NO_FACTSHEET_URL_FILENAME_IS_R, filename)
 
-        source_file = (filename, fileurl + "/manage_document")
+        source_file = (filename, fileurl + MANAGE_DOCUMENT)
 
         rep_info = self.get_reporting_information()
 
@@ -623,8 +631,8 @@ class ReportData2016(ReportData2012):
         report_header = self.report_header_template(**report_header_data)
         try:
             report_data, report_data_rows = self.get_report_data()
-        except:
-            report_data, report_data_rows = "Error in rendering report", []
+        except Exception:
+            report_data, report_data_rows = ERROR_IN_RENDERING_REPORT, []
         trans_edit_html = self.translate_view()()
         self.report_html = report_header + report_data + trans_edit_html
 
@@ -749,12 +757,12 @@ class ReportData20142020(ReportData2014):
         view.setup_data()
 
         data_2014 = view.rows
-        res = {"Report data": []}
+        res = {REPORT_DATA: []}
 
         for i, (field, row) in enumerate(data_2020[0][1]):
             xls_title = data_2014[i].title
             xls_row = data_2014[i].raw_values + [field.title] + row
-            res["Report data"].append((xls_title, xls_row))
+            res[REPORT_DATA].append((xls_title, xls_row))
 
         xlsio = self.data_to_xls(res, report_header)
 
@@ -783,10 +791,10 @@ class ReportData20142020(ReportData2014):
 
         try:
             source_files_2020 = [
-                (x.ReportedFileLink, x.ReportedFileLink + "/manage_document")
+                (x.ReportedFileLink, x.ReportedFileLink + MANAGE_DOCUMENT)
                 for x in metadata_2020
             ]
-        except:
+        except Exception:
             source_files_2020 = []
             metadata_2020 = []
 
@@ -859,7 +867,7 @@ class ReportData2012Secondary(ReportData2012):
 
         return rendered_view, rows
 
-    def get_report_view(self, filename):
+    def get_report_view(self, filename=None):
         logger.info(
             "Rendering 2012 report for: %s %s %s %s",
             self.country_code,
@@ -920,13 +928,13 @@ class ReportData2012Secondary(ReportData2012):
                     try:
                         transl = get_translated(v, self.country_code) or v
                         worksheet.write(i, j + 1, transl)
-                    except:
+                    except Exception:
                         if hasattr(v, "rows") and v.rows:
                             try:
                                 v_rows = [text_type(x) for x in v.rows]
                                 worksheet.write(i, j + 1, "#".join(v_rows))
                                 continue
-                            except:
+                            except Exception:
                                 import pdb
 
                                 pdb.set_trace()
@@ -957,12 +965,12 @@ class ReportData2012Secondary(ReportData2012):
                         factsheet = get_factsheet_url(url)
                     except Exception:
                         logger.exception(
-                            "Error in getting HTML Factsheet URL %s", url)
+                            ERROR_IN_GETTING_HTML_FACTSHEET_URL_S, url)
                 else:
                     logger.warning(
-                        "No factsheet url, filename is: %r", filename)
+                        NO_FACTSHEET_URL_FILENAME_IS_R, filename)
 
-                source_file = (filename, url + "/manage_document")
+                source_file = (filename, url + MANAGE_DOCUMENT)
 
             rep_info = self.get_reporting_information(filename)
             report_header_data = self.get_report_header_data(
@@ -980,10 +988,10 @@ class ReportData2012Secondary(ReportData2012):
             try:
                 # import pdb; pdb.set_trace()
                 report_data, report_data_rows = self.get_report_data(filename)
-            except:
-                report_data, report_data_rows = "Error in rendering report", []
+            except Exception:
+                report_data, report_data_rows = ERROR_IN_RENDERING_REPORT, []
 
-            download_rows[region_code] = report_data_rows["Report data"]
+            download_rows[region_code] = report_data_rows[REPORT_DATA]
             download_headers[region_code] = report_header_data
             rendered_results.append(report_header + report_data)
 

@@ -29,6 +29,9 @@ from .admin import CONTRIBUTOR_GROUP_ID, REVIEWER_GROUP_ID, EDITOR_GROUP_ID
 from .. import interfaces
 from ..base import _get_secondary_articles
 
+WISE_MSFD_NATIONALDESCRIPTORASSESSMENT = 'wise.msfd.nationaldescriptorassessment'
+CREATED_NATIONALDESCRIPTORASSESSMENT_S = "Created NationalDescriptorAssessment %s"
+
 
 logger = logging.getLogger('wise.msfd')
 
@@ -134,7 +137,7 @@ class BootstrapCompliance(BrowserView):
             nda = df[art.lower()]
         else:
             nda = create(df,
-                         'wise.msfd.nationaldescriptorassessment',
+                         WISE_MSFD_NATIONALDESCRIPTORASSESSMENT,
                          title=art)
             lr = nda.__ac_local_roles__
 
@@ -142,7 +145,7 @@ class BootstrapCompliance(BrowserView):
 
             lr[group] = ['Contributor']
 
-            logger.info("Created NationalDescriptorAssessment %s",
+            logger.info(CREATED_NATIONALDESCRIPTORASSESSMENT_S,
                         nda.absolute_url())
 
         self.set_layout(nda, layout)
@@ -186,10 +189,10 @@ class BootstrapCompliance(BrowserView):
             nda = cf[art.lower()]
         else:
             nda = create(cf,
-                         'wise.msfd.nationaldescriptorassessment',
+                         WISE_MSFD_NATIONALDESCRIPTORASSESSMENT,
                          title=art)
 
-            logger.info("Created NationalDescriptorAssessment %s",
+            logger.info(CREATED_NATIONALDESCRIPTORASSESSMENT_S,
                         nda.absolute_url())
 
             self.set_layout(nda, '@@nat-desc-art-view-cross-cutting')
@@ -200,10 +203,10 @@ class BootstrapCompliance(BrowserView):
             nda = cf[art.lower()]
         else:
             nda = create(cf,
-                         'wise.msfd.nationaldescriptorassessment',
+                         WISE_MSFD_NATIONALDESCRIPTORASSESSMENT,
                          title=art)
 
-            logger.info("Created NationalDescriptorAssessment %s",
+            logger.info(CREATED_NATIONALDESCRIPTORASSESSMENT_S,
                         nda.absolute_url())
 
             self.set_layout(nda, '@@nat-desc-art-view-completeness')
@@ -215,10 +218,10 @@ class BootstrapCompliance(BrowserView):
             nda = cf[art.lower()]
         else:
             nda = create(cf,
-                         'wise.msfd.nationaldescriptorassessment',
+                         WISE_MSFD_NATIONALDESCRIPTORASSESSMENT,
                          title=art)
 
-            logger.info("Created NationalDescriptorAssessment %s",
+            logger.info(CREATED_NATIONALDESCRIPTORASSESSMENT_S,
                         nda.absolute_url())
 
             self.set_layout(nda, '@@nat-desc-art-view-completeness')
@@ -441,10 +444,10 @@ class BootstrapCompliance(BrowserView):
                     nda = country_folder[article.lower()]
                 else:
                     nda = create(country_folder,
-                                 'wise.msfd.nationaldescriptorassessment',
+                                 WISE_MSFD_NATIONALDESCRIPTORASSESSMENT,
                                  title=article)
 
-                    logger.info("Created NationalDescriptorAssessment %s",
+                    logger.info(CREATED_NATIONALDESCRIPTORASSESSMENT_S,
                                 nda.absolute_url())
 
                 alsoProvides(

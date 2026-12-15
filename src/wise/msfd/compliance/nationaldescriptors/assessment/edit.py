@@ -116,7 +116,7 @@ class EditAssessmentDataForm(BaseView, EditAssessmentDataFormMain):
         try:
             local_time = datetime.datetime.strptime(
                 local_time, '%b %d %Y %I:%M %p')
-        except:
+        except Exception:
             local_time = datetime.datetime.strptime(
                 local_time, '%b %d, %Y %I:%M %p')
 
@@ -221,7 +221,7 @@ class EditAssessmentDataForm(BaseView, EditAssessmentDataFormMain):
 
         try:
             data['assessor'] = user.get_current().getId()
-        except:
+        except Exception:
             data['assessor'] = 'system'
 
         data['assess_date'] = datetime.date.today()

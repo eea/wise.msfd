@@ -15,6 +15,8 @@ from wise.msfd.utils import (
     all_values_from_field, db_objects_to_dict, group_data, like_pattern,
 )
 
+MSFD_DATABASE_IS_TIMED_OUT = "MSFD database is timed out"
+
 logger = logging.getLogger('wise.msfd')
 
 BLACKLIST = (
@@ -169,7 +171,7 @@ class A2024Art10Display(ItemDisplayForm):
             progress_rows = q.all()
         except Exception:
             sess.rollback()
-            logger.exception("MSFD database is timed out")
+            logger.exception(MSFD_DATABASE_IS_TIMED_OUT)
             progress_rows = []
 
         if progress_rows:
@@ -238,7 +240,7 @@ class A2024Art10Display(ItemDisplayForm):
             target_rows = q.all()
         except Exception:
             sess.rollback()
-            logger.exception("MSFD database is timed out")
+            logger.exception(MSFD_DATABASE_IS_TIMED_OUT)
             return []
 
         # Also fetch progress assessment rows
@@ -269,7 +271,7 @@ class A2024Art10Display(ItemDisplayForm):
                 progress_rows = q.all()
             except Exception:
                 sess.rollback()
-                logger.exception("MSFD database is timed out")
+                logger.exception(MSFD_DATABASE_IS_TIMED_OUT)
 
         xlsdata = [
             ('ART10_Targets_Target', target_rows),
@@ -286,7 +288,7 @@ class A2024Art10Display(ItemDisplayForm):
 class A2024Art10MarineUnit(MarineUnitIDSelectForm):
     mapper_class = sql2024.t_ART10_Targets_Target
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         return A2024Art10Display(self, self.request)
 
     def default_marine_unit_id(self):
@@ -337,7 +339,7 @@ class A2024Art10MarineUnit(MarineUnitIDSelectForm):
                             all_mrus.add(mru)
         except Exception:
             sess.rollback()
-            logger.exception("MSFD database is timed out")
+            logger.exception(MSFD_DATABASE_IS_TIMED_OUT)
             return 0, []
 
         sorted_mrus = sorted(all_mrus)
@@ -349,7 +351,7 @@ class A2024Art10Features(EmbeddedForm):
     fields = Fields(interfaces.IFeatures2024A10)
     fields['feature'].widgetFactory = CheckBoxFieldWidget
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         return A2024Art10MarineUnit(self, self.request)
 
 
@@ -357,7 +359,7 @@ class A2024Art10GesComponents(EmbeddedForm):
     fields = Fields(interfaces.IGESComponents2024A10)
     fields['ges_component'].widgetFactory = CheckBoxFieldWidget
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         return A2024Art10Features(self, self.request)
 
 
@@ -372,5 +374,5 @@ class A2024Article10(EmbeddedForm):
     fields = Fields(interfaces.ICountryCode2024A10)
     fields['member_states'].widgetFactory = CheckBoxFieldWidget
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         return A2024Art10GesComponents(self, self.request)

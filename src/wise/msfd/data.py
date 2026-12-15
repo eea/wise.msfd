@@ -20,6 +20,11 @@ from wise.msfd import db, sql, sql_extra, sql2018
 from six.moves import zip
 from .utils import current_date, timeit
 
+COULD_NOT_FIND_REPORT_FILENAME_FOR_S_S_S = "Could not find report filename for %s %s %s"
+HTTPS_CR_EIONET_EUROPA_EU_SPARQL = 'https://cr.eionet.europa.eu/sparql'
+HTTP_ICM_EIONET_EUROPA_EU_SCHEMAS_DIR200856EC_MSFD4GEO_2P0_XSD = 'http://icm.eionet.europa.eu/schemas/dir200856ec/MSFD4Geo_2p0.xsd'
+STR_SCHEMA_IN_S = "str(?schema) IN %s"
+
 
 logger = logging.getLogger('wise.msfd')
 
@@ -178,7 +183,7 @@ def _get_report_filename_art8esa_2012(country, region, article, descriptor):
     )
 
     if count != 1:
-        logger.warning("Could not find report filename for %s %s %s",
+        logger.warning(COULD_NOT_FIND_REPORT_FILENAME_FOR_S_S_S,
                        country, region, article,)
 
         return None
@@ -200,7 +205,7 @@ def _get_report_filename_art3_4_2012_db(country, region, article, descriptor):
     )
 
     if count != 1:
-        logger.warning("Could not find report filename for %s %s %s",
+        logger.warning(COULD_NOT_FIND_REPORT_FILENAME_FOR_S_S_S,
                        country, region, article,)
 
         return None
@@ -221,7 +226,7 @@ def _get_report_filename_art7_2012_db(country, region, article, descriptor):
     )
 
     if count < 1:
-        logger.warning("Could not find report filename for %s %s %s",
+        logger.warning(COULD_NOT_FIND_REPORT_FILENAME_FOR_S_S_S,
                        country, region, article,)
 
         return None
@@ -244,7 +249,7 @@ def _get_report_filename_art9_2012(country, region, article, descriptor):
     # TODO: analyse cases when it returns more then one file
 
     if count != 1:
-        logger.warning("Could not find report filename for %s %s %s",
+        logger.warning(COULD_NOT_FIND_REPORT_FILENAME_FOR_S_S_S,
                        country, region, article,)
 
         return None
@@ -277,7 +282,7 @@ def _get_report_filename_art8_2012(country, region, article, descriptor):
     # TODO: analyse cases when it returns more then one file
 
     if count != 1:
-        logger.warning("Could not find report filename for %s %s %s",
+        logger.warning(COULD_NOT_FIND_REPORT_FILENAME_FOR_S_S_S,
                        country, region, article,)
 
         return None
@@ -319,7 +324,7 @@ FILTER (str(?schema) = 'http://dd.eionet.europa.eu/schemas/MSFD11Mon/MSFD11MonSu
 ORDER BY DESC(?date)
 """ % (country.upper(), region.lower())
 
-    service = sparql.Service('https://cr.eionet.europa.eu/sparql')
+    service = sparql.Service(HTTPS_CR_EIONET_EUROPA_EU_SPARQL)
 
     logger.info("Getting fileurl Art11 with SPARQL: %s - %s",
                 country, region)
@@ -337,7 +342,7 @@ ORDER BY DESC(?date)
 
             urls.append(url)
 
-    except:
+    except Exception:
         logger.exception('Got an error in querying SPARQL endpoint for '
                          'Art11: %s - %s', country, region)
 
@@ -387,7 +392,7 @@ FILTER regex(str(?file), '/%s')
 ORDER BY DESC(?date)
 """ % (country.upper(), obligation, schema, filename)
 
-    service = sparql.Service('https://cr.eionet.europa.eu/sparql')
+    service = sparql.Service(HTTPS_CR_EIONET_EUROPA_EU_SPARQL)
 
     logger.info("Getting fileurl %s with SPARQL: %s - %s",
                 article, country, region)
@@ -402,7 +407,7 @@ ORDER BY DESC(?date)
 
             urls.append(url)
 
-    except:
+    except Exception:
         logger.exception('Got an error in querying SPARQL endpoint for '
                          '%s: %s - %s', article, country, region)
 
@@ -515,7 +520,7 @@ def _get_report_filename_art18_2018(country, region, article, descriptor):
 
     # TODO: analyse cases when it returns more then one file
     if len(items) != 1:
-        logger.warning("Could not find report filename for %s %s %s",
+        logger.warning(COULD_NOT_FIND_REPORT_FILENAME_FOR_S_S_S,
                        country, region, article,)
 
         return None
@@ -629,7 +634,7 @@ FILTER regex(str(?file), '/%s')
 ORDER BY DESC(?date)
 LIMIT 1""" % (filename, country_filter)
 
-    service = sparql.Service('https://cr.eionet.europa.eu/sparql')
+    service = sparql.Service(HTTPS_CR_EIONET_EUROPA_EU_SPARQL)
 
     logger.info("Getting filename with SPARQL: %s", filename)
     try:
@@ -645,7 +650,7 @@ LIMIT 1""" % (filename, country_filter)
             filename_from_url = splitted[-1]
             if filename == filename_from_url:
                 urls.append(url)
-    except:
+    except Exception:
         logger.exception('Got an error in querying SPARQL endpoint for '
                          'filename url: %s', filename)
         return ''
@@ -766,7 +771,7 @@ def country_ges_components(country_code):
 
 def _get_report_filename_art3_4_2012(country, region, article, descriptor):
     """_get_report_filename_art3_4_2012"""
-    schema = 'http://icm.eionet.europa.eu/schemas/dir200856ec/MSFD4Geo_2p0.xsd'
+    schema = HTTP_ICM_EIONET_EUROPA_EU_SCHEMAS_DIR200856EC_MSFD4GEO_2P0_XSD
     obligation = '608'
 
     return __get_report_filename_art3_4(country, region, schema, obligation)
@@ -774,7 +779,7 @@ def _get_report_filename_art3_4_2012(country, region, article, descriptor):
 
 def _get_report_filename_art3_4_2018(country, region, article, descriptor):
     """_get_report_filename_art3_4_2018"""
-    schema = 'http://icm.eionet.europa.eu/schemas/dir200856ec/MSFD4Geo_2p0.xsd'
+    schema = HTTP_ICM_EIONET_EUROPA_EU_SCHEMAS_DIR200856EC_MSFD4GEO_2P0_XSD
     obligation = '760'
 
     return __get_report_filename_art3_4(country, region, schema, obligation)
@@ -811,7 +816,7 @@ ORDER BY DESC(?date)
 LIMIT 1
 """ % (country.upper(), obligation, schema, region.upper())
 
-    service = sparql.Service('https://cr.eionet.europa.eu/sparql')
+    service = sparql.Service(HTTPS_CR_EIONET_EUROPA_EU_SPARQL)
     filename = ''
     try:
         req = service.query(q, timeout=20)
@@ -823,7 +828,7 @@ LIMIT 1
         url = rows[0][0].value
         splitted = url.split('/')
         filename = splitted[-1]
-    except:
+    except Exception:
         logger.exception('Got an error in querying SPARQL endpoint for '
                          'Article 3/4 country: %s', country)
 
@@ -880,7 +885,7 @@ ORDER BY DESC(?date)
 LIMIT 1
 """ % (country.upper(), schema)
 
-    service = sparql.Service('https://cr.eionet.europa.eu/sparql')
+    service = sparql.Service(HTTPS_CR_EIONET_EUROPA_EU_SPARQL)
     filename = ''
     try:
         req = service.query(q, timeout=20)
@@ -888,7 +893,7 @@ LIMIT 1
         url = rows[0][0].value
         splitted = url.split('/')
         filename = splitted[-1]
-    except:
+    except Exception:
         logger.exception('Got an error in querying SPARQL endpoint for '
                          'Article 7 country: %s', country)
 
@@ -900,14 +905,14 @@ LIMIT 1
 def get_all_report_filenames(country, article):
     """get_all_report_filenames"""
     ART3 = ('http://dd.eionet.europa.eu/schemas/MSFD/MSFD4Geo_2p0.xsd',
-            'http://icm.eionet.europa.eu/schemas/dir200856ec/MSFD4Geo_2p0.xsd',
+            HTTP_ICM_EIONET_EUROPA_EU_SCHEMAS_DIR200856EC_MSFD4GEO_2P0_XSD,
             'http://cdr.eionet.europa.eu/se/eu/msfd8910/msfd4geo/envunbs3a/MSFD4Geo_2p0.xsd')
     ART7 = ('http://dd.eionet.europa.eu/schemas/MSFD/MSFDCA_1p0.xsd',
             'http://water.eionet.europa.eu/schemas/dir200856ec/MSCA_1p0.xsd')
     schemas = {
-        'art7': "str(?schema) IN %s" % str(ART7),      # tuple hack
-        'art3': "str(?schema) IN %s" % str(ART3),
-        'art4': "str(?schema) IN %s" % str(ART3),
+        'art7': STR_SCHEMA_IN_S % str(ART7),      # tuple hack
+        'art3': STR_SCHEMA_IN_S % str(ART3),
+        'art4': STR_SCHEMA_IN_S % str(ART3),
     }
     obligations = {
         'art3': "?obligationNr IN ('608', '759', '760')",
@@ -954,7 +959,7 @@ ORDER BY DESC(?date)
 # obligations too
 # FILTER regex(str(?file), '%s')
 
-    service = sparql.Service('https://cr.eionet.europa.eu/sparql')
+    service = sparql.Service(HTTPS_CR_EIONET_EUROPA_EU_SPARQL)
     urls = []
 
     try:
@@ -967,7 +972,7 @@ ORDER BY DESC(?date)
             if url not in urls:
                 urls.append(url)
 
-    except:
+    except Exception:
         logger.exception('Got an error in querying SPARQL endpoint for '
                          '%s country: %s', article, country)
 
@@ -1014,7 +1019,7 @@ ORDER BY DESC(?date)
 LIMIT 1
 """ % file_url
 
-    service = sparql.Service('https://cr.eionet.europa.eu/sparql')
+    service = sparql.Service(HTTPS_CR_EIONET_EUROPA_EU_SPARQL)
 
     try:
         req = service.query(q, timeout=20)
@@ -1027,7 +1032,7 @@ LIMIT 1
 
         released = rows[0][0].value
 
-    except:
+    except Exception:
         logger.exception('Got an error in querying SPARQL endpoint for '
                          'file_url: %s', file_url)
         return 0
@@ -1066,7 +1071,7 @@ FILTER (?obligationNr = '761')
 ORDER BY DESC(?date)
 """ % country_code
 
-    service = sparql.Service('https://cr.eionet.europa.eu/sparql')
+    service = sparql.Service(HTTPS_CR_EIONET_EUROPA_EU_SPARQL)
     res = []
 
     try:
@@ -1079,7 +1084,7 @@ ORDER BY DESC(?date)
 
             res.append((file_url, release_date))
 
-    except:
+    except Exception:
         logger.exception('Got an error in querying SPARQL endpoint when '
                          'getting text reports for: %s', country_code)
 
@@ -1113,7 +1118,7 @@ FILTER (?obligationNr = '760')
 ORDER BY DESC(?date)
 """ % country_code
 
-    service = sparql.Service('https://cr.eionet.europa.eu/sparql')
+    service = sparql.Service(HTTPS_CR_EIONET_EUROPA_EU_SPARQL)
     res = []
 
     try:
@@ -1126,7 +1131,7 @@ ORDER BY DESC(?date)
 
             res.append((file_url, release_date))
 
-    except:
+    except Exception:
         logger.exception('Got an error in querying SPARQL endpoint when '
                          'getting text reports for: %s', country_code)
 

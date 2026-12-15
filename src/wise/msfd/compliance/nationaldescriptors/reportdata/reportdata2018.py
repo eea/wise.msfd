@@ -56,6 +56,11 @@ from .utils import (
     date_format,
     ReportingInformation2018)
 
+NO_REGION = "No region"
+PT_REPORT_DATA_SECONDARY_2018_PT = "../pt/report-data-secondary-2018.pt"
+TO_BE_COMPLETED = "To be completed..."
+PT_REPORT_DATA_MULTIPLE_MUID_PT = "../pt/report-data-multiple-muid.pt"
+
 logger = logging.getLogger("wise.msfd")
 
 
@@ -143,32 +148,32 @@ table:
 
 https://svn.eionet.europa.eu/repositories/Reportnet/Dataflows/MarineDirective/MSFD2018/Webforms/msfd2018-codelists.json
 """,
-        "Art3": "To be completed...",
-        "Art4": "To be completed...",
-        "Art7": "To be completed...",
+        "Art3": TO_BE_COMPLETED,
+        "Art4": TO_BE_COMPLETED,
+        "Art7": TO_BE_COMPLETED,
         "Art11": """
 The data is retrieved from the MSFD2018_production.V_ART11_Strategies database view.
 """,
         "Art8esa": """
 The data is retrieved from the MSFD2018_production.V_ART8_ESA_2018 database view.
 """,
-        "Art13": "To be completed...",
-        "Art14": "To be completed...",
+        "Art13": TO_BE_COMPLETED,
+        "Art14": TO_BE_COMPLETED,
     }
 
     @property
     def help_text(self):
         return self.help_texts.get(self.article, "")
 
-    Art8 = Template("../pt/report-data-multiple-muid.pt")
-    Art8_2024 = Template("../pt/report-data-multiple-muid.pt")
-    Art9 = Template("../pt/report-data-multiple-muid.pt")
-    Art9_2024 = Template("../pt/report-data-multiple-muid.pt")
-    Art10 = Template("../pt/report-data-multiple-muid.pt")
-    Art10_2024 = Template("../pt/report-data-multiple-muid.pt")
-    Art11 = Template("../pt/report-data-multiple-muid.pt")
-    Art13 = Template("../pt/report-data-multiple-muid.pt")
-    Art14 = Template("../pt/report-data-multiple-muid.pt")
+    Art8 = Template(PT_REPORT_DATA_MULTIPLE_MUID_PT)
+    Art8_2024 = Template(PT_REPORT_DATA_MULTIPLE_MUID_PT)
+    Art9 = Template(PT_REPORT_DATA_MULTIPLE_MUID_PT)
+    Art9_2024 = Template(PT_REPORT_DATA_MULTIPLE_MUID_PT)
+    Art10 = Template(PT_REPORT_DATA_MULTIPLE_MUID_PT)
+    Art10_2024 = Template(PT_REPORT_DATA_MULTIPLE_MUID_PT)
+    Art11 = Template(PT_REPORT_DATA_MULTIPLE_MUID_PT)
+    Art13 = Template(PT_REPORT_DATA_MULTIPLE_MUID_PT)
+    Art14 = Template(PT_REPORT_DATA_MULTIPLE_MUID_PT)
 
     subform = None  # used for the snapshot selection form
 
@@ -942,7 +947,7 @@ The data is retrieved from the MSFD2018_production.V_ART8_ESA_2018 database view
                             transl = get_translated(v, self.country_code) or v
 
                         worksheet.write(i, j + 1, transl or "")
-                    except:
+                    except Exception:
                         import pdb
 
                         pdb.set_trace()
@@ -1056,10 +1061,10 @@ The data is retrieved from the MSFD2018_production.V_ART8_ESA_2018 database view
 @implementer(IReportDataViewSecondary)
 class ReportData2018Art8ESA(ReportData2018):
     descriptor = "Not linked"
-    country_region_code = "No region"
-    country_region_name = "No region"
+    country_region_code = NO_REGION
+    country_region_name = NO_REGION
 
-    Art8esa = Template("../pt/report-data-multiple-muid.pt")
+    Art8esa = Template(PT_REPORT_DATA_MULTIPLE_MUID_PT)
 
     @property
     def report_header_title(self):
@@ -1089,16 +1094,16 @@ class ReportData2018Art8ESA(ReportData2018):
 @implementer(IReportDataViewSecondary)
 class ReportData2018Secondary(ReportData2018):
     descriptor = "Not linked"
-    country_region_code = "No region"
+    country_region_code = NO_REGION
 
-    Art3 = Template("../pt/report-data-secondary-2018.pt")
-    Art4 = Template("../pt/report-data-secondary-2018.pt")
-    Art7 = Template("../pt/report-data-secondary-2018.pt")
+    Art3 = Template(PT_REPORT_DATA_SECONDARY_2018_PT)
+    Art4 = Template(PT_REPORT_DATA_SECONDARY_2018_PT)
+    Art7 = Template(PT_REPORT_DATA_SECONDARY_2018_PT)
 
     def get_marine_waters(self):
         return ""
 
-    def article_name(self):
+    def article_name(self, article=None):
         get_art_name = super(ReportData2018Secondary, self).article_name
 
         if self.article not in ("Art3", "Art4"):
@@ -1148,7 +1153,7 @@ class ReportData2018Secondary(ReportData2018):
 
             date = date_format(date)
 
-        except:
+        except Exception:
             pass
 
         metadata = ReportingInformation2018(fileurl, reporters, date)
@@ -1220,7 +1225,7 @@ class ReportData2018Secondary(ReportData2018):
 
         return view
 
-    def auto_translate(self):
+    def auto_translate(self, data=None):
         self.render_reportdata()
         seen = set()
 
@@ -1397,7 +1402,7 @@ class ReportData2020(ReportData2018):
                     t.Schema == schema,
                     reverse=True,
                 )
-            except:
+            except Exception:
                 # no data reported
                 continue
 

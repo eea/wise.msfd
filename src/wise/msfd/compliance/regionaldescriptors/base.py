@@ -24,6 +24,8 @@ from .data import REPORT_DEFS
 from .utils import (RegionalCompoundRow, compoundrow, get_nat_desc_country_url,
                     simple_itemlist)
 
+SPAN_CLASS_EMPTY_COLORBOX_AS_VALUE = u"<span class='empty-colorbox as-value-{}'/>" u"<span><b>{}:</b> {}</span>"
+
 COUNTRY = namedtuple("Country", ["id", "title", "definition", "is_primary"])
 
 
@@ -111,8 +113,7 @@ class NationalAssessmentMixin:
 
             return elements
 
-        answer_tpl = u"<span class='empty-colorbox as-value-{}'/>" \
-                     u"<span><b>{}:</b> {}</span>"
+        answer_tpl = SPAN_CLASS_EMPTY_COLORBOX_AS_VALUE
         Field = namedtuple('Field', ['name', 'title'])
 
         countries = self.available_countries
@@ -179,8 +180,7 @@ class NationalAssessmentMixin:
 
                     conclusion_raw = score and score.conclusion or "-"
                     conclusion = \
-                        u"<span class='empty-colorbox as-value-{}'/>" \
-                        u"<span><b>{}:</b> {}</span>" \
+                        SPAN_CLASS_EMPTY_COLORBOX_AS_VALUE \
                         .format(self._conclusion_color(score), subregion,
                                 conclusion_raw)
 
@@ -285,8 +285,7 @@ class NationalAssessmentMixin:
 
             return elements
 
-        answer_tpl = u"<span class='empty-colorbox as-value-{}'/>" \
-                     u"<span><b>{}:</b> {}</span>"
+        answer_tpl = SPAN_CLASS_EMPTY_COLORBOX_AS_VALUE
         Field = namedtuple('Field', ['name', 'title'])
 
         countries = self.available_countries
@@ -365,8 +364,7 @@ class NationalAssessmentMixin:
 
                     conclusion_raw = score and score.conclusion or "-"
                     conclusion = \
-                        u"<span class='empty-colorbox as-value-{}'/>" \
-                        u"<span><b>{}:</b> {}</span>" \
+                        SPAN_CLASS_EMPTY_COLORBOX_AS_VALUE \
                         .format(self._conclusion_color(score), subregion,
                                 conclusion_raw)
 

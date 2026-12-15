@@ -13,6 +13,10 @@ from wise.msfd.utils import Item, ItemList, Row
 
 from ....base import BaseArticle2012
 
+MSFD_DATABASE_IS_TIMED_OUT = "MSFD database is timed out"
+STARTED_TO_SETUP_DATA = 'Started to setup data!'
+WILL_YIELD_ONE_ITEM = 'Will yield one item!'
+
 logger = logging.getLogger('wise.msfd')
 
 
@@ -107,11 +111,11 @@ class A8aGeneric(A8AlternateItem):
                     .order_by(N.ReportingFeature, pk)
                 # asd = q.statement.compile(compile_kwargs={"literal_binds": True})
 
-                print('Started to setup data!')
+                print(STARTED_TO_SETUP_DATA)
                 print(q.count())
 
                 for item in q:
-                    print('Will yield one item!')
+                    print(WILL_YIELD_ONE_ITEM)
                     yield cls(descriptor, *item)
 
             # A8aPhysical only has the primary mapper, needs different query
@@ -128,7 +132,7 @@ class A8aGeneric(A8AlternateItem):
                     yield cls(descriptor, *(item, None, None, None, None))
         except Exception:
             sess.rollback()
-            logger.exception("MSFD database is timed out")
+            logger.exception(MSFD_DATABASE_IS_TIMED_OUT)
             return
 
     def _get_metadata(self, rec):
@@ -471,11 +475,11 @@ class A8bGeneric(A8AlternateItem):
                     .outerjoin(AC)\
                     .order_by(pk)
 
-                print('Started to setup data!')
+                print(STARTED_TO_SETUP_DATA)
                 print(q.count())
 
                 for tup in q:
-                    print('Will yield one item!')
+                    print(WILL_YIELD_ONE_ITEM)
                     yield cls(descriptor, *tup)
 
             # special case for Acidification
@@ -485,15 +489,15 @@ class A8bGeneric(A8AlternateItem):
                     .filter(*filters) \
                     .order_by(pk)
 
-                print('Started to setup data!')
+                print(STARTED_TO_SETUP_DATA)
                 print(q.count())
 
                 for tup in q:
-                    print('Will yield one item!')
+                    print(WILL_YIELD_ONE_ITEM)
                     yield cls(descriptor, *(tup, None, None, None))
         except Exception:
             sess.rollback()
-            logger.exception("MSFD database is timed out")
+            logger.exception(MSFD_DATABASE_IS_TIMED_OUT)
             return
 
     def _topic_filter(self, topic, value, topics):
@@ -550,7 +554,7 @@ class A8bGeneric(A8AlternateItem):
                 .all()
         except Exception:
             sess.rollback()
-            logger.exception("MSFD database is timed out")
+            logger.exception(MSFD_DATABASE_IS_TIMED_OUT)
             return []
 
         related_activities = res and res[0] or []

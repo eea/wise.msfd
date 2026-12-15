@@ -178,12 +178,12 @@ const ChartsIntro = (props) => {
         },
       })
         .catch((error) => {
-          // eslint-disable-next-line
+          // eslint-disable-next-line no-console
           console.log('Error in making backend server request', error);
         })
         .then((response) => response.json())
         .catch((error) => {
-          // eslint-disable-next-line
+          // eslint-disable-next-line no-console
           console.log('Error in reading intro text from backend server', error);
         })
         .then((data) => setOutsideText(data?.text?.data));

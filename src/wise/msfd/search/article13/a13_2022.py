@@ -33,7 +33,7 @@ class Article13_2022Form(EmbeddedForm):
         if subform is not None:
             self.subform = subform
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         return Article132022Form(self, self.request)
 
 
@@ -48,7 +48,7 @@ class Article132022Form(EmbeddedForm):
     fields = Fields(interfaces.IMemberStates)
     fields['member_states'].widgetFactory = CheckBoxFieldWidget
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         return Article132022DescriptorForm(self, self.request)
 
 
@@ -58,7 +58,7 @@ class Article132022DescriptorForm(EmbeddedForm):
     fields = Fields(interfaces.IGESComponentsA132022)
     fields['ges_component'].widgetFactory = CheckBoxFieldWidget
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         return Article132022Display(self, self.request)
 
 

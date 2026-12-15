@@ -46,6 +46,15 @@ from ..base import (_get_secondary_articles, BaseComplianceView,
                     report_data_cache_key)
 import six
 
+WISE_MSFD_NATIONALDESCRIPTORASSESSMENT = 'wise.msfd.nationaldescriptorassessment'
+LAST_UPDATE = "{}_{}_Last_update"
+ALL_CRITERIA = 'All criteria'
+ASSESS_SUMMARY_LAST_UPD = "{}_assess_summary_last_upd"
+COUNTRY_TITLE = 'Country title'
+SCORE_TITLE = 'Score title'
+LAST_CHANGE = 'Last change'
+ASSESSMENT_SUMMARY = 'Assessment Summary'
+
 logger = logging.getLogger('wise.msfd')
 
 ANNOT_XLSDATA = 'wise.msfd.xlsdata'
@@ -255,7 +264,7 @@ class AdminScoring(BaseComplianceView, AssessmentDataMixin):
         """ndas"""
         catalog = get_tool('portal_catalog')
         brains = catalog.unrestrictedSearchResults(
-            portal_type='wise.msfd.nationaldescriptorassessment',
+            portal_type=WISE_MSFD_NATIONALDESCRIPTORASSESSMENT,
         )
 
         for brain in brains:
@@ -285,7 +294,7 @@ class AdminScoring(BaseComplianceView, AssessmentDataMixin):
         """ndas_2022"""
         catalog = get_tool('portal_catalog')
         brains = catalog.unrestrictedSearchResults(
-            portal_type='wise.msfd.nationaldescriptorassessment',
+            portal_type=WISE_MSFD_NATIONALDESCRIPTORASSESSMENT,
         )
 
         for brain in brains:
@@ -315,7 +324,7 @@ class AdminScoring(BaseComplianceView, AssessmentDataMixin):
         """ndas_cross"""
         catalog = get_tool('portal_catalog')
         brains = catalog.unrestrictedSearchResults(
-            portal_type='wise.msfd.nationaldescriptorassessment',
+            portal_type=WISE_MSFD_NATIONALDESCRIPTORASSESSMENT,
         )
 
         for brain in brains:
@@ -340,7 +349,7 @@ class AdminScoring(BaseComplianceView, AssessmentDataMixin):
         """ndas_sec"""
         catalog = get_tool('portal_catalog')
         brains = catalog.unrestrictedSearchResults(
-            portal_type='wise.msfd.nationaldescriptorassessment',
+            portal_type=WISE_MSFD_NATIONALDESCRIPTORASSESSMENT,
         )
 
         for brain in brains:
@@ -537,7 +546,7 @@ class AdminScoring(BaseComplianceView, AssessmentDataMixin):
                 continue
 
             if '_Score' in k:
-                last_change_name = "{}_{}_Last_update".format(article_title,
+                last_change_name = LAST_UPDATE.format(article_title,
                                                               val.question.id)
                 last_change = data.get(last_change_name, '')
                 score_last_change.append(last_change)
@@ -546,7 +555,7 @@ class AdminScoring(BaseComplianceView, AssessmentDataMixin):
                 for i, v in enumerate(val.values):
                     options = ([o.title
                                 for o in val.question.get_assessed_elements(
-                                    d_obj, muids=muids)] or ['All criteria'])
+                                    d_obj, muids=muids)] or [ALL_CRITERIA])
 
                     try:
                         option = options[i]
@@ -568,7 +577,7 @@ class AdminScoring(BaseComplianceView, AssessmentDataMixin):
 
             elif '_Summary' in k:
                 article_id, question_id, _ = k.split('_')
-                last_change_name = "{}_{}_Last_update".format(article_id,
+                last_change_name = LAST_UPDATE.format(article_id,
                                                               question_id)
                 last_change = data.get(last_change_name, '')
                 last_change = last_change and last_change.isoformat() or ''
@@ -580,7 +589,7 @@ class AdminScoring(BaseComplianceView, AssessmentDataMixin):
 
             elif '_assessment_summary' in k:
                 article_id, _, __ = k.split('_')
-                last_change_name = "{}_assess_summary_last_upd".format(
+                last_change_name = ASSESS_SUMMARY_LAST_UPD.format(
                     article_id
                 )
                 last_change = data.get(last_change_name, '')
@@ -588,12 +597,12 @@ class AdminScoring(BaseComplianceView, AssessmentDataMixin):
 
                 yield (country_code, country_name, region_code, region_name,
                        d_obj.id, d_obj.title,
-                       article_id, ' ', 'Assessment Summary', val,
+                       article_id, ' ', ASSESSMENT_SUMMARY, val,
                        '', '', state, last_change)
 
             elif '_recommendations' in k:
                 article_id, _ = k.split('_')
-                last_change_name = "{}_assess_summary_last_upd".format(
+                last_change_name = ASSESS_SUMMARY_LAST_UPD.format(
                     article_id
                 )
                 last_change = data.get(last_change_name, '')
@@ -606,7 +615,7 @@ class AdminScoring(BaseComplianceView, AssessmentDataMixin):
 
             elif '_progress' in k:
                 article_id, _ = k.split('_')
-                last_change_name = "{}_assess_summary_last_upd".format(
+                last_change_name = ASSESS_SUMMARY_LAST_UPD.format(
                     article_id
                 )
                 last_change = data.get(last_change_name, '')
@@ -706,7 +715,7 @@ class AdminScoring(BaseComplianceView, AssessmentDataMixin):
                 continue
 
             if '_Score' in k:
-                last_change_name = "{}_{}_Last_update".format(article_title,
+                last_change_name = LAST_UPDATE.format(article_title,
                                                               val.question.id)
                 last_change = data.get(last_change_name, '')
                 score_last_change.append(last_change)
@@ -715,7 +724,7 @@ class AdminScoring(BaseComplianceView, AssessmentDataMixin):
                 for i, v in enumerate(val.values):
                     options = ([o.title
                                 for o in val.question.get_assessed_elements(
-                                    d_obj, muids=muids)] or ['All criteria'])
+                                    d_obj, muids=muids)] or [ALL_CRITERIA])
 
                     # TODO IndexError: list index out of range
                     # investigate this
@@ -741,7 +750,7 @@ class AdminScoring(BaseComplianceView, AssessmentDataMixin):
 
             elif '_Summary' in k:
                 article_id, question_id, _ = k.split('_')
-                last_change_name = "{}_{}_Last_update".format(article_id,
+                last_change_name = LAST_UPDATE.format(article_id,
                                                               question_id)
                 last_change = data.get(last_change_name, '')
                 last_change = last_change and last_change.isoformat() or ''
@@ -753,7 +762,7 @@ class AdminScoring(BaseComplianceView, AssessmentDataMixin):
 
             elif '_assessment_summary' in k:
                 article_id, _, __ = k.split('_')
-                last_change_name = "{}_assess_summary_last_upd".format(
+                last_change_name = ASSESS_SUMMARY_LAST_UPD.format(
                     article_id
                 )
                 last_change = data.get(last_change_name, '')
@@ -766,7 +775,7 @@ class AdminScoring(BaseComplianceView, AssessmentDataMixin):
 
             elif '_recommendations' in k:
                 article_id, _ = k.split('_')
-                last_change_name = "{}_assess_summary_last_upd".format(
+                last_change_name = ASSESS_SUMMARY_LAST_UPD.format(
                     article_id
                 )
                 last_change = data.get(last_change_name, '')
@@ -779,7 +788,7 @@ class AdminScoring(BaseComplianceView, AssessmentDataMixin):
 
             elif '_progress' in k:
                 article_id, _ = k.split('_')
-                last_change_name = "{}_assess_summary_last_upd".format(
+                last_change_name = ASSESS_SUMMARY_LAST_UPD.format(
                     article_id
                 )
                 last_change = data.get(last_change_name, '')
@@ -844,7 +853,7 @@ class AdminScoring(BaseComplianceView, AssessmentDataMixin):
                 continue
 
             if '_Score' in k:
-                last_change_name = "{}_{}_Last_update".format(article_title,
+                last_change_name = LAST_UPDATE.format(article_title,
                                                               val.question.id)
                 last_change = data.get(last_change_name, '')
                 score_last_change.append(last_change)
@@ -853,7 +862,7 @@ class AdminScoring(BaseComplianceView, AssessmentDataMixin):
                 for i, v in enumerate(val.values):
                     options = ([o.title
                                 for o in val.question.get_assessed_elements(
-                                    d_obj, muids=muids)] or ['All criteria'])
+                                    d_obj, muids=muids)] or [ALL_CRITERIA])
 
                     # TODO IndexError: list index out of range
                     # investigate this
@@ -874,7 +883,7 @@ class AdminScoring(BaseComplianceView, AssessmentDataMixin):
 
             elif '_Summary' in k:
                 article_id, question_id, _ = k.split('_')
-                last_change_name = "{}_{}_Last_update".format(article_id,
+                last_change_name = LAST_UPDATE.format(article_id,
                                                               question_id)
                 last_change = data.get(last_change_name, '')
                 last_change = last_change and last_change.isoformat() or ''
@@ -884,18 +893,18 @@ class AdminScoring(BaseComplianceView, AssessmentDataMixin):
 
             elif '_assessment_summary' in k:
                 article_id, _, __ = k.split('_')
-                last_change_name = "{}_assess_summary_last_upd".format(
+                last_change_name = ASSESS_SUMMARY_LAST_UPD.format(
                     article_id
                 )
                 last_change = data.get(last_change_name, '')
                 last_change = last_change and last_change.isoformat() or ''
 
                 yield (country_code, country_title, article_id, '',
-                       'Assessment Summary', val, '', '', state, last_change)
+                       ASSESSMENT_SUMMARY, val, '', '', state, last_change)
 
             elif '_recommendations' in k:
                 article_id, _ = k.split('_')
-                last_change_name = "{}_assess_summary_last_upd".format(
+                last_change_name = ASSESS_SUMMARY_LAST_UPD.format(
                     article_id
                 )
                 last_change = data.get(last_change_name, '')
@@ -906,7 +915,7 @@ class AdminScoring(BaseComplianceView, AssessmentDataMixin):
 
             elif '_progress' in k:
                 article_id, _ = k.split('_')
-                last_change_name = "{}_assess_summary_last_upd".format(
+                last_change_name = ASSESS_SUMMARY_LAST_UPD.format(
                     article_id
                 )
                 last_change = data.get(last_change_name, '')
@@ -965,7 +974,7 @@ class AdminScoring(BaseComplianceView, AssessmentDataMixin):
                 continue
 
             if '_Score' in k:
-                last_change_name = "{}_{}_Last_update".format(article_title,
+                last_change_name = LAST_UPDATE.format(article_title,
                                                               val.question.id)
                 last_change = data.get(last_change_name, '')
                 score_last_change.append(last_change)
@@ -974,7 +983,7 @@ class AdminScoring(BaseComplianceView, AssessmentDataMixin):
                 for i, v in enumerate(val.values):
                     options = ([o.title
                                 for o in val.question.get_assessed_elements(
-                                    d_obj, muids=muids)] or ['All criteria'])
+                                    d_obj, muids=muids)] or [ALL_CRITERIA])
 
                     # TODO IndexError: list index out of range
                     # investigate this
@@ -995,7 +1004,7 @@ class AdminScoring(BaseComplianceView, AssessmentDataMixin):
 
             elif '_Summary' in k:
                 article_id, question_id, _ = k.split('_')
-                last_change_name = "{}_{}_Last_update".format(article_id,
+                last_change_name = LAST_UPDATE.format(article_id,
                                                               question_id)
                 last_change = data.get(last_change_name, '')
                 last_change = last_change and last_change.isoformat() or ''
@@ -1005,7 +1014,7 @@ class AdminScoring(BaseComplianceView, AssessmentDataMixin):
 
             elif '_assessment_summary' in k:
                 article_id, _, __ = k.split('_')
-                last_change_name = "{}_assess_summary_last_upd".format(
+                last_change_name = ASSESS_SUMMARY_LAST_UPD.format(
                     article_id
                 )
                 last_change = data.get(last_change_name, '')
@@ -1017,7 +1026,7 @@ class AdminScoring(BaseComplianceView, AssessmentDataMixin):
 
             elif '_recommendations' in k:
                 article_id, _ = k.split('_')
-                last_change_name = "{}_assess_summary_last_upd".format(
+                last_change_name = ASSESS_SUMMARY_LAST_UPD.format(
                     article_id
                 )
                 last_change = data.get(last_change_name, '')
@@ -1028,7 +1037,7 @@ class AdminScoring(BaseComplianceView, AssessmentDataMixin):
 
             elif '_progress' in k:
                 article_id, _ = k.split('_')
-                last_change_name = "{}_assess_summary_last_upd".format(
+                last_change_name = ASSESS_SUMMARY_LAST_UPD.format(
                     article_id
                 )
                 last_change = data.get(last_change_name, '')
@@ -1072,7 +1081,7 @@ class AdminScoring(BaseComplianceView, AssessmentDataMixin):
                 continue
 
             if '_Score' in k:
-                last_change_name = "{}_{}_Last_update".format(article_title,
+                last_change_name = LAST_UPDATE.format(article_title,
                                                               val.question.id)
                 last_change = data.get(last_change_name, '')
                 score_last_change.append(last_change)
@@ -1081,7 +1090,7 @@ class AdminScoring(BaseComplianceView, AssessmentDataMixin):
                 for i, v in enumerate(val.values):
                     options = ([o.title
                                 for o in val.question.get_assessed_elements(
-                                    d_obj, muids=[])] or ['All criteria'])
+                                    d_obj, muids=[])] or [ALL_CRITERIA])
 
                     # TODO IndexError: list index out of range
                     # investigate this
@@ -1102,7 +1111,7 @@ class AdminScoring(BaseComplianceView, AssessmentDataMixin):
 
             elif '_Summary' in k:
                 article_id, question_id, _ = k.split('_')
-                last_change_name = "{}_{}_Last_update".format(article_id,
+                last_change_name = LAST_UPDATE.format(article_id,
                                                               question_id)
                 last_change = data.get(last_change_name, '')
                 last_change = last_change and last_change.isoformat() or ''
@@ -1113,19 +1122,19 @@ class AdminScoring(BaseComplianceView, AssessmentDataMixin):
 
             elif '_assessment_summary' in k:
                 article_id, _, __ = k.split('_')
-                last_change_name = "{}_assess_summary_last_upd".format(
+                last_change_name = ASSESS_SUMMARY_LAST_UPD.format(
                     article_id
                 )
                 last_change = data.get(last_change_name, '')
                 last_change = last_change and last_change.isoformat() or ''
 
                 yield (region_code, region_title, d_obj.id, d_obj.title,
-                       article_id, '', 'Assessment Summary', val,
+                       article_id, '', ASSESSMENT_SUMMARY, val,
                        '', '', state, last_change)
 
             elif '_recommendations' in k:
                 article_id, _ = k.split('_')
-                last_change_name = "{}_assess_summary_last_upd".format(
+                last_change_name = ASSESS_SUMMARY_LAST_UPD.format(
                     article_id
                 )
                 last_change = data.get(last_change_name, '')
@@ -1137,7 +1146,7 @@ class AdminScoring(BaseComplianceView, AssessmentDataMixin):
 
             elif '_progress' in k:
                 article_id, _ = k.split('_')
-                last_change_name = "{}_assess_summary_last_upd".format(
+                last_change_name = ASSESS_SUMMARY_LAST_UPD.format(
                     article_id
                 )
                 last_change = data.get(last_change_name, '')
@@ -1200,7 +1209,7 @@ class AdminScoring(BaseComplianceView, AssessmentDataMixin):
         out = BytesIO()
 
         excludes = ('Progress', 'Summary', 'Recommendations',
-                    'Assessment Summary')
+                    ASSESSMENT_SUMMARY)
 
         for name, labels, data in all_data:
             index_option = labels.index('Option')
@@ -1256,10 +1265,10 @@ class AdminScoring(BaseComplianceView, AssessmentDataMixin):
             return annot_xlsdata
 
         # National descriptors data
-        nda_labels = ('Country', 'Country title', 'Region', 'Region title',
+        nda_labels = ('Country', COUNTRY_TITLE, 'Region', 'Region title',
                       'Descriptor', 'Descriptor title',
                       'Article', 'Question', 'Option', 'Answer',
-                      'Score', 'Score title', 'State', 'Last change')
+                      'Score', SCORE_TITLE, 'State', LAST_CHANGE)
 
         # transform data to lists to make it cacheable
         nda_xlsdata = [
@@ -1280,7 +1289,7 @@ class AdminScoring(BaseComplianceView, AssessmentDataMixin):
         rda_labels = ('Region', 'Region title', 'Descriptor',
                       'Descriptor title',
                       'Article', 'Question', 'Option', 'Answer',
-                      'Score', 'Score title', 'State', 'Last change')
+                      'Score', SCORE_TITLE, 'State', LAST_CHANGE)
 
         # transform data to lists to make it cacheable
         rda_xlsdata = [
@@ -1289,9 +1298,9 @@ class AdminScoring(BaseComplianceView, AssessmentDataMixin):
         ]
 
         # Secondary Articles 3 & 4, 7
-        sec_labels = ('Country', 'Country title', 'Article', 'Question',
-                      'Option', 'Answer', 'Score', 'Score title',
-                      'State', 'Last change')
+        sec_labels = ('Country', COUNTRY_TITLE, 'Article', 'Question',
+                      'Option', 'Answer', 'Score', SCORE_TITLE,
+                      'State', LAST_CHANGE)
 
         # transform data to lists to make it cacheable
         sec_xlsdata = [
@@ -1300,9 +1309,9 @@ class AdminScoring(BaseComplianceView, AssessmentDataMixin):
         ]
 
         # Completeness and cross cutting data
-        cross_labels = ('Country', 'Country title',
+        cross_labels = ('Country', COUNTRY_TITLE,
                         'Article', 'Question', 'Option', 'Answer',
-                        'Score', 'Score title', 'State', 'Last change')
+                        'Score', SCORE_TITLE, 'State', LAST_CHANGE)
 
         # transform data to lists to make it cacheable
         cross_xlsdata = [
@@ -1513,7 +1522,7 @@ class ClearArt10Assessment2024(BrowserView):
 
         catalog = get_tool('portal_catalog')
         brains = catalog.unrestrictedSearchResults(
-            portal_type='wise.msfd.nationaldescriptorassessment',
+            portal_type=WISE_MSFD_NATIONALDESCRIPTORASSESSMENT,
         )
 
         count = 0

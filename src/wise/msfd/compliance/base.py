@@ -253,6 +253,7 @@ class Container(object):
         return self.render()
 
     def update(self):
+        # Default no-op: subclasses with children data override this.
         pass
 
     def render(self):
@@ -751,7 +752,7 @@ class BaseComplianceView(BrowserView, BasePublicPage, SecurityMixin):
 
         try:
             latest = latest_from_folders and max(latest_from_folders) or None
-        except:
+        except Exception:
             logger.exception("Error in getting latest seen")
             latest = None
 

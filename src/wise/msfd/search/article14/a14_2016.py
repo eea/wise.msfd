@@ -16,11 +16,13 @@ from wise.msfd.search.utils import register_form_art14
 
 from wise.msfd.search.article13.a13_2016 import MemberStatesForm
 
+ARTICLE_14_EXCEPTIONS = 'Article 14 - Exceptions'
+
 logger = logging.getLogger('wise.msfd')
 
 
 class StartArticle14Form(MainForm):
-    record_title = title = 'Article 14 - Exceptions'
+    record_title = title = ARTICLE_14_EXCEPTIONS
     session_name = '2012'
     name = 'exceptions'
     report_type = "Exceptions"
@@ -37,7 +39,7 @@ class StartArticle14Form(MainForm):
 
 @register_form_art14
 class Article142016Form(EmbeddedForm):
-    record_title = 'Article 14 - Exceptions'
+    record_title = ARTICLE_14_EXCEPTIONS
     title = '2016 reporting exercise'
     report_type = "Exceptions"
     session_name = '2012'
@@ -46,14 +48,14 @@ class Article142016Form(EmbeddedForm):
     fields = Fields(interfaces.IArticles1314Region)
     fields['region_subregions'].widgetFactory = CheckBoxFieldWidget
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         return MemberStatesForm(self, self.request)
 
 
 @register_form_art14
 class Article142022Form(EmbeddedForm):
     """Article142022Form"""
-    record_title = 'Article 14 - Exceptions'
+    record_title = ARTICLE_14_EXCEPTIONS
     title = '2022 reporting exercise'
     report_type = "Exceptions"
     session_name = '2018'
@@ -61,7 +63,7 @@ class Article142022Form(EmbeddedForm):
     fields = Fields(interfaces.IMemberStates)
     fields['member_states'].widgetFactory = CheckBoxFieldWidget
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         return Article142022DescriptorForm(self, self.request)
 
 
@@ -71,7 +73,7 @@ class Article142022DescriptorForm(EmbeddedForm):
     fields = Fields(interfaces.IGESComponentsA142022)
     fields['ges_component'].widgetFactory = CheckBoxFieldWidget
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         return Article142022Display(self, self.request)
 
 

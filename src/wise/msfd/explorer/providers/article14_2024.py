@@ -29,6 +29,8 @@ from wise.msfd.explorer.providers.status_labels import (
     exception_type_label,
 )
 
+C_2024_REPORTING_EXERCISE = '2024 reporting exercise'
+
 
 class Article14Cycle2024Provider(BaseProvider):
     """Exceptions reported under Article 14 for the 2024-2030 exercise."""
@@ -36,8 +38,8 @@ class Article14Cycle2024Provider(BaseProvider):
     article = '14'
     article_slug = 'exceptions'
     cycle = '2024'
-    cycle_label = '2024 reporting exercise'
-    cycle_display = '2024 reporting exercise'
+    cycle_label = C_2024_REPORTING_EXERCISE
+    cycle_display = C_2024_REPORTING_EXERCISE
     record_title = 'Article 14 (Exceptions)'
     session_name = '2024'
 
@@ -99,7 +101,7 @@ class Article14Cycle2024Provider(BaseProvider):
         Column(
             'ReportingPeriod',
             'Reporting period',
-            static='2024 reporting exercise',
+            static=C_2024_REPORTING_EXERCISE,
             min_width=160,
         ),
     )

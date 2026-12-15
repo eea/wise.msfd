@@ -210,7 +210,7 @@ class RegReportData2014(ReportData2014, BaseRegComplianceView):
 
         return data
 
-    def get_report_filename(self):
+    def get_report_filename(self, art=None):
         res = []
 
         for ccode, cname in self.available_countries:
@@ -497,7 +497,7 @@ class RegReportData2018(BaseRegComplianceView):
 
                     try:
                         unicode_value = six.text_type(value)
-                    except:
+                    except Exception:
                         unicode_value = six.text_type(value.decode('utf-8'))
 
                     worksheet.write(row_index, j + 2, unicode_value or '')
@@ -518,7 +518,7 @@ class RegReportData2018(BaseRegComplianceView):
 
                         try:
                             unicode_value = six.text_type(value)
-                        except:
+                        except Exception:
                             unicode_value = six.text_type(
                                 value.decode('utf-8'))
 

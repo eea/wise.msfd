@@ -40,6 +40,8 @@ from wise.msfd.explorer.serializers import (
     to_text,
 )
 
+MSFD_DATABASE_IS_NOT_AVAILABLE = 'MSFD database is not available'
+
 logger = logging.getLogger('wise.msfd')
 
 #: Hard upper bound on the number of rows a single page may return. The
@@ -861,7 +863,7 @@ class BaseProvider(object):
         session = db.session()
 
         if isinstance(session, db.MockSession):
-            raise ExplorerError('MSFD database is not available')
+            raise ExplorerError(MSFD_DATABASE_IS_NOT_AVAILABLE)
 
         return session
 
@@ -877,7 +879,7 @@ class BaseProvider(object):
             except Exception:
                 session.rollback()
                 logger.exception('MSFD explorer: unable to build filters')
-                raise ExplorerError('MSFD database is not available')
+                raise ExplorerError(MSFD_DATABASE_IS_NOT_AVAILABLE)
 
     # -- data ------------------------------------------------------------
     def apply_sort(self, query):
@@ -1033,7 +1035,7 @@ class BaseProvider(object):
             except Exception:
                 session.rollback()
                 logger.exception('MSFD explorer: unable to fetch data')
-                raise ExplorerError('MSFD database is not available')
+                raise ExplorerError(MSFD_DATABASE_IS_NOT_AVAILABLE)
 
         return {
             'columns': self.build_columns(),
@@ -1167,7 +1169,7 @@ class BaseProvider(object):
             except Exception:
                 session.rollback()
                 logger.exception('MSFD explorer: unable to build summary')
-                raise ExplorerError('MSFD database is not available')
+                raise ExplorerError(MSFD_DATABASE_IS_NOT_AVAILABLE)
 
     def build_meta(self, rows):
         reported_date = None

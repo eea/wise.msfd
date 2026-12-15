@@ -10,6 +10,9 @@ from wise.msfd.search.interfaces import IA81Form
 from wise.msfd.search.utils import (register_form_a8_2012, register_form_section,
                                     register_subform)
 
+PT_EXTRA_DATA_ITEM_PT = '../pt/extra-data-item.pt'
+ASSESMENT_INDICATOR = 'Assesment Indicator'
+
 
 @register_form_a8_2012
 class A81bForm(EmbeddedForm):
@@ -28,7 +31,7 @@ class A81bForm(EmbeddedForm):
         'col_filename': 'MSFD8b_Import_FileName'
     }
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         return RegionForm(self, self.request)
 
         # klass = self.data.get('theme')
@@ -57,7 +60,7 @@ class A81bExtractionFishSubForm(MarineUnitIDSelectForm2012):
     title = 'Extraction of fish and shellfish'
     mapper_class = sql.MSFD8bExtractionFishShellfish
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         return A81bExtractionFishItemDisplay(self, self.request)
 
     def download_results(self):
@@ -128,7 +131,7 @@ class A81bExtractionFishSubForm(MarineUnitIDSelectForm2012):
 class A81bExtractionFishAssessment(ItemDisplay):
     title = 'Assessment of extraction of fish and shellfish'
 
-    extra_data_template = ViewPageTemplateFile('../pt/extra-data-item.pt')
+    extra_data_template = ViewPageTemplateFile(PT_EXTRA_DATA_ITEM_PT)
 
     blacklist = ['MSFD8b_ExtractionFishShellfish',
                  'MSFD8b_ExtractionFishShellfish_Assesment']
@@ -152,7 +155,7 @@ class A81bExtractionFishAssessment(ItemDisplay):
         )
         # ft = pivot_data(res, 'FeatureType')
 
-        return 'Assesment Indicator', item
+        return ASSESMENT_INDICATOR, item
 
 
 #  TODO
@@ -213,7 +216,7 @@ class A81bExtractionSeaweedSubForm(MarineUnitIDSelectForm2012):
     title = 'Extraction of seaweed, maerl and other'
     mapper_class = sql.MSFD8bExtractionSeaweedMaerlOther
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         return A81bExtractionSeaweedItemDisplay(self, self.request)
 
     def download_results(self):
@@ -285,7 +288,7 @@ class A81bExtractionSeaweedSubForm(MarineUnitIDSelectForm2012):
 class A81bExtractionSeaweedAssessment(ItemDisplay):
     title = 'Assessment of extraction of seaweed, maerl and other'
 
-    extra_data_template = ViewPageTemplateFile('../pt/extra-data-item.pt')
+    extra_data_template = ViewPageTemplateFile(PT_EXTRA_DATA_ITEM_PT)
 
     blacklist = ['MSFD8b_ExtractionSeaweedMaerlOther',
                  'MSFD8b_ExtractionSeaweedMaerlOther_Assesment']
@@ -309,7 +312,7 @@ class A81bExtractionSeaweedAssessment(ItemDisplay):
         )
         # ft = pivot_data(res, 'FeatureType')
 
-        return 'Assesment Indicator', item
+        return ASSESMENT_INDICATOR, item
 
 
 # TODO
@@ -370,7 +373,7 @@ class A81bHazardousSubForm(MarineUnitIDSelectForm2012):
     title = 'Hazardous substances'
     mapper_class = sql.MSFD8bHazardousSubstance
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         return A81bHazardousItemDisplay(self, self.request)
 
     def download_results(self):
@@ -440,7 +443,7 @@ class A81bHazardousSubForm(MarineUnitIDSelectForm2012):
 class A81bHazardousAssessment(ItemDisplay):
     title = 'Assessment of hazardous substances'
 
-    extra_data_template = ViewPageTemplateFile('../pt/extra-data-item.pt')
+    extra_data_template = ViewPageTemplateFile(PT_EXTRA_DATA_ITEM_PT)
 
     blacklist = ['MSFD8b_HazardousSubstances',
                  'MSFD8b_HazardousSubstances_Assesment']
@@ -464,7 +467,7 @@ class A81bHazardousAssessment(ItemDisplay):
         )
         # ft = pivot_data(res, 'FeatureType')
 
-        return 'Assesment Indicator', item
+        return ASSESMENT_INDICATOR, item
 
 
 #  TODO
@@ -525,7 +528,7 @@ class A81bHydroSubForm(MarineUnitIDSelectForm2012):
     title = 'Hydrological processes'
     mapper_class = sql.MSFD8bHydrologicalProcess
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         return A81bHydroItemDisplay(self, self.request)
 
     def download_results(self):
@@ -594,7 +597,7 @@ class A81bHydroSubForm(MarineUnitIDSelectForm2012):
 class A81bHydroAssessment(ItemDisplay):
     title = 'Assessment of hydrological processes'
 
-    extra_data_template = ViewPageTemplateFile('../pt/extra-data-item.pt')
+    extra_data_template = ViewPageTemplateFile(PT_EXTRA_DATA_ITEM_PT)
 
     blacklist = ['MSFD8b_HydrologicalProcesses',
                  'MSFD8b_HydrologicalProcesses_Assesment']
@@ -618,7 +621,7 @@ class A81bHydroAssessment(ItemDisplay):
         )
         # ft = pivot_data(res, 'FeatureType')
 
-        return 'Assesment Indicator', item
+        return ASSESMENT_INDICATOR, item
 
 
 #  TODO
@@ -679,7 +682,7 @@ class A81bMarineLitterSubForm(MarineUnitIDSelectForm2012):
     title = 'Marine litter'
     mapper_class = sql.MSFD8bLitter
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         return A81bMarineLitterItemDisplay(self, self.request)
 
     def download_results(self):
@@ -747,7 +750,7 @@ class A81bMarineLitterSubForm(MarineUnitIDSelectForm2012):
 class A81bMarineLitterAssessment(ItemDisplay):
     title = 'Assessment of marine litter'
 
-    extra_data_template = ViewPageTemplateFile('../pt/extra-data-item.pt')
+    extra_data_template = ViewPageTemplateFile(PT_EXTRA_DATA_ITEM_PT)
 
     use_blacklist = True
     blacklist = ['MSFD8b_Litter', 'MSFD8b_Litter_Assesment']
@@ -771,7 +774,7 @@ class A81bMarineLitterAssessment(ItemDisplay):
         )
         # ft = pivot_data(res, 'FeatureType')
 
-        return 'Assesment Indicator', item
+        return ASSESMENT_INDICATOR, item
 
 
 #  TODO
@@ -832,7 +835,7 @@ class A81bMicrobialSubForm(MarineUnitIDSelectForm2012):
     title = 'Microbial pathogens'
     mapper_class = sql.MSFD8bMicrobialPathogen
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         return A81bMicrobialItemDisplay(self, self.request)
 
     def download_results(self):
@@ -901,7 +904,7 @@ class A81bMicrobialSubForm(MarineUnitIDSelectForm2012):
 class A81bMicrobialAssessment(ItemDisplay):
     title = 'Assessment of microbial pathogens'
 
-    extra_data_template = ViewPageTemplateFile('../pt/extra-data-item.pt')
+    extra_data_template = ViewPageTemplateFile(PT_EXTRA_DATA_ITEM_PT)
 
     blacklist = ['MSFD8b_MicrobialPathogens',
                  'MSFD8b_MicrobialPathogens_Assesment']
@@ -925,7 +928,7 @@ class A81bMicrobialAssessment(ItemDisplay):
         )
         # ft = pivot_data(res, 'FeatureType')
 
-        return 'Assesment Indicator', item
+        return ASSESMENT_INDICATOR, item
 
 
 #  TODO
@@ -986,7 +989,7 @@ class A81bNonIndigenousSubForm(MarineUnitIDSelectForm2012):
     title = 'Non-indigenous species'
     mapper_class = sql.MSFD8bNI
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         return A81bNonIndigenousItemDisplay(self, self.request)
 
     def download_results(self):
@@ -1054,7 +1057,7 @@ class A81bNonIndigenousSubForm(MarineUnitIDSelectForm2012):
 class A81bNonIndigenousAssessment(ItemDisplay):
     title = 'Assessment of non-indigenous species'
 
-    extra_data_template = ViewPageTemplateFile('../pt/extra-data-item.pt')
+    extra_data_template = ViewPageTemplateFile(PT_EXTRA_DATA_ITEM_PT)
 
     blacklist = ['MSFD8b_NIS', 'MSFD8b_NIS_Assesment']
 
@@ -1077,7 +1080,7 @@ class A81bNonIndigenousAssessment(ItemDisplay):
         )
         # ft = pivot_data(res, 'FeatureType')
 
-        return 'Assesment Indicator', item
+        return ASSESMENT_INDICATOR, item
 
 
 #  TODO CHECK IF IMPLEMENTATION IS CORRECT
@@ -1137,7 +1140,7 @@ class A81bNoiseSubForm(MarineUnitIDSelectForm2012):
     title = 'Underwater noise'
     mapper_class = sql.MSFD8bNoise
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         return A81bNoiseItemDisplay(self, self.request)
 
     def download_results(self):
@@ -1205,7 +1208,7 @@ class A81bNoiseSubForm(MarineUnitIDSelectForm2012):
 class A81bNoiseAssessment(ItemDisplay):
     title = 'Assessment of underwater noise'
 
-    extra_data_template = ViewPageTemplateFile('../pt/extra-data-item.pt')
+    extra_data_template = ViewPageTemplateFile(PT_EXTRA_DATA_ITEM_PT)
 
     blacklist = ['MSFD8b_Noise', 'MSFD8b_Noise_Assesment']
 
@@ -1228,7 +1231,7 @@ class A81bNoiseAssessment(ItemDisplay):
         )
         # ft = pivot_data(res, 'FeatureType')
 
-        return 'Assesment Indicator', item
+        return ASSESMENT_INDICATOR, item
 
 
 #  TODO CHECK IF IMPLEMENTATION IS CORRECT
@@ -1285,7 +1288,7 @@ class A81bNutrientSubForm(MarineUnitIDSelectForm2012):
     title = 'Nutrients'
     mapper_class = sql.MSFD8bNutrient
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         return A81bNutrientItemDisplay(self, self.request)
 
     def download_results(self):
@@ -1353,7 +1356,7 @@ class A81bNutrientSubForm(MarineUnitIDSelectForm2012):
 class A81bNutrientAssessment(ItemDisplay):
     title = 'Assessment of nutrients'
 
-    extra_data_template = ViewPageTemplateFile('../pt/extra-data-item.pt')
+    extra_data_template = ViewPageTemplateFile(PT_EXTRA_DATA_ITEM_PT)
 
     blacklist = ['MSFD8b_Nutrients', 'MSFD8b_Nutrients_Assesment']
 
@@ -1376,7 +1379,7 @@ class A81bNutrientAssessment(ItemDisplay):
         )
         # ft = pivot_data(res, 'FeatureType')
 
-        return 'Assesment Indicator', item
+        return ASSESMENT_INDICATOR, item
 
 
 #  TODO CHECK IF IMPLEMENTATION IS CORRECT
@@ -1433,7 +1436,7 @@ class A81bPhysicalDamageSubForm(MarineUnitIDSelectForm2012):
     title = 'Physical damage'
     mapper_class = sql.MSFD8bPhysicalDamage
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         return A81bPhysicalDamageItemDisplay(self, self.request)
 
     def download_results(self):
@@ -1502,7 +1505,7 @@ class A81bPhysicalDamageSubForm(MarineUnitIDSelectForm2012):
 class A81bPhysicalDamageAssessment(ItemDisplay):
     title = 'Assessment of physical damage'
 
-    extra_data_template = ViewPageTemplateFile('../pt/extra-data-item.pt')
+    extra_data_template = ViewPageTemplateFile(PT_EXTRA_DATA_ITEM_PT)
 
     blacklist = ['MSFD8b_PhysicalDamage', 'MSFD8b_PhysicalDamage_Assesment']
 
@@ -1525,7 +1528,7 @@ class A81bPhysicalDamageAssessment(ItemDisplay):
         )
         # ft = pivot_data(res, 'FeatureType')
 
-        return 'Assesment Indicator', item
+        return ASSESMENT_INDICATOR, item
 
 
 #  TODO CHECK IF IMPLEMENTATION IS CORRECT
@@ -1582,7 +1585,7 @@ class A81bPhysicalLosSubForm(MarineUnitIDSelectForm2012):
     title = 'Physical loss'
     mapper_class = sql.MSFD8bPhysicalLos
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         return A81bPhysicalLosItemDisplay(self, self.request)
 
     def download_results(self):
@@ -1651,7 +1654,7 @@ class A81bPhysicalLosSubForm(MarineUnitIDSelectForm2012):
 class A81bPhysicalLosAssessment(ItemDisplay):
     title = 'Assessment of physical loss'
 
-    extra_data_template = ViewPageTemplateFile('../pt/extra-data-item.pt')
+    extra_data_template = ViewPageTemplateFile(PT_EXTRA_DATA_ITEM_PT)
 
     blacklist = ['MSFD8b_PhysicalLoss', 'MSFD8b_PhysicalLoss_Assesment']
 
@@ -1674,7 +1677,7 @@ class A81bPhysicalLosAssessment(ItemDisplay):
         )
         # ft = pivot_data(res, 'FeatureType')
 
-        return 'Assesment Indicator', item
+        return ASSESMENT_INDICATOR, item
 
 
 #  TODO CHECK IF IMPLEMENTATION IS CORRECT
@@ -1731,7 +1734,7 @@ class A81bPollutantEventSubForm(MarineUnitIDSelectForm2012):
     title = 'Pollutant events'
     mapper_class = sql.MSFD8bPollutantEvent
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         return A81bPollutantEventItemDisplay(self, self.request)
 
     def download_results(self):
@@ -1800,7 +1803,7 @@ class A81bPollutantEventSubForm(MarineUnitIDSelectForm2012):
 class A81bPollutantEventAssessment(ItemDisplay):
     title = 'Assessment of pollutant events'
 
-    extra_data_template = ViewPageTemplateFile('../pt/extra-data-item.pt')
+    extra_data_template = ViewPageTemplateFile(PT_EXTRA_DATA_ITEM_PT)
 
     blacklist = ['MSFD8b_PollutantEvents', 'MSFD8b_PollutantEvents_Assesment']
 
@@ -1823,7 +1826,7 @@ class A81bPollutantEventAssessment(ItemDisplay):
         )
         # ft = pivot_data(res, 'FeatureType')
 
-        return 'Assesment Indicator', item
+        return ASSESMENT_INDICATOR, item
 
 
 #  TODO CHECK IF IMPLEMENTATION IS CORRECT
@@ -1880,7 +1883,7 @@ class A81bAcidificationSubForm(MarineUnitIDSelectForm2012):
     title = 'Acidification'
     mapper_class = sql.MSFD8bAcidification
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         return A81bAcidificationItemDisplay(self, self.request)
 
     def download_results(self):

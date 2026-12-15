@@ -50,7 +50,19 @@ from wise.msfd.compliance.nationaldescriptors.interfaces import (
     INationaldescriptorArticleView, INationaldescriptorArticleViewCrossCutting,
     INationaldescriptorSecondaryArticleView)
 
-logger = getLogger('wise.msfd')
+NOT_RELEVANT = 'Not relevant (-)'
+WISE_MSFD = 'wise.msfd'
+NOT_RELEVANT_2 = 'Not relevant'
+NOT_FOUND = 'Not found'
+COULD_NOT_GET_ASSESSMENT_DATA_FOR_2012 = "Could not get assessment data for 2012"
+NOT_ASSESSED = 'Not assessed'
+NOT_ASSESSED_2 = u'Not assessed'
+TO_BE_ADDEDD = 'To be addedd...'
+WISE_MSFD_EDIT_ASSESSMENT = 'wise.msfd: Edit Assessment'
+C_0_5IN = '0.5in'
+COMMISSION_TECHNICAL_ASSESSMENT_NATIONAL = 'Commission technical assessment - national'
+
+logger = getLogger(WISE_MSFD)
 
 CROSS_CUTTING_SECTIONS = (
     ("Socio-economic assessment", ["Ad11E", "Ad12E"]),
@@ -238,7 +250,7 @@ def format_assessment_data(article, elements, questions, muids, data,
 
         if (phase == 'consistency' and article == 'Art9'
                 or phase_scores['max_score'] == 0):
-            phase_scores['conclusion'] = ('-', 'Not relevant')
+            phase_scores['conclusion'] = ('-', NOT_RELEVANT_2)
             phase_scores['color'] = 0
             continue
 
@@ -318,7 +330,7 @@ def format_assessment_data_2022(article, elements, questions, muids, data,
                 # available option
                 try:
                     label = choices[v]
-                except:
+                except Exception:
                     label = choices[-1]
 
                 color_index = ANSWERS_COLOR_TABLE[q_scores[v]]
@@ -394,7 +406,7 @@ def format_assessment_data_2022(article, elements, questions, muids, data,
 
         if (phase == 'consistency' and article == 'Art9'
                 or phase_scores['max_score'] == 0):
-            phase_scores['conclusion'] = ('-', 'Not relevant')
+            phase_scores['conclusion'] = ('-', NOT_RELEVANT_2)
             phase_scores['color'] = 0
             continue
 
@@ -477,7 +489,7 @@ class NationalDescriptorArticleView(BaseView, AssessmentDataMixin):
         edit_url = self._country_folder.absolute_url() + '/edit'
         file_name = 'Date assessed not set'
         file_url = ''
-        report_date = 'Not found'
+        report_date = NOT_FOUND
 
         if not self.show_file_version:
             return file_name, edit_url, report_date, edit_url
@@ -591,13 +603,13 @@ class NationalDescriptorArticleView(BaseView, AssessmentDataMixin):
                 self.get_assessment_head_data_2012(self.article,
                                                    self.country_region_code,
                                                    self._country_folder.id)
-        except:
-            logger.exception("Could not get assessment data for 2012")
+        except Exception:
+            logger.exception(COULD_NOT_GET_ASSESSMENT_DATA_FOR_2012)
             self.assessment_data_2012 = ''
             score_2012 = 0
-            conclusion_2012 = 'Not found'
+            conclusion_2012 = NOT_FOUND
             report_by, assessors, assess_date, source_file = [
-                'Not found'] * 3 + [('Not found', '')]
+                NOT_FOUND] * 3 + [(NOT_FOUND, '')]
 
         # Assessment header 2012
 
@@ -645,7 +657,7 @@ class NationalDescriptorArticleView(BaseView, AssessmentDataMixin):
 
         # if 2018 adequacy is not relevant, change since 2012 is not relevant
         if self.assessment.phase_overall_scores.adequacy['conclusion'][0] == '-':
-            change = 'Not relevant (-)'
+            change = NOT_RELEVANT
 
         self.assessment_data_2018_html = self.assessment_data_2018_tpl(
             assessment=self.assessment,
@@ -660,12 +672,12 @@ class NationalDescriptorArticleView(BaseView, AssessmentDataMixin):
         report_by_2018 = u'Commission'
         # assessors_2018 = self.context.saved_assessment_data.assessors
         assessors_2018 = getattr(
-            self.context.saved_assessment_data, 'ass_new', 'Not assessed'
+            self.context.saved_assessment_data, 'ass_new', NOT_ASSESSED
         )
-        assess_date_2018 = data.get('assess_date', u'Not assessed')
-        source_file_2018 = ('To be addedd...', '.')
+        assess_date_2018 = data.get('assess_date', NOT_ASSESSED_2)
+        source_file_2018 = (TO_BE_ADDEDD, '.')
 
-        can_edit = self.check_permission('wise.msfd: Edit Assessment')
+        can_edit = self.check_permission(WISE_MSFD_EDIT_ASSESSMENT)
         show_edit_assessors = self.assessor_list and can_edit
 
         file_version = self.get_file_version(self.country_date_assessed)
@@ -693,6 +705,8 @@ class NationalDescriptorArticleView2024(NationalDescriptorArticleView):
     assessment_data_2018_tpl = Template('./pt/assessment-data-2024.pt')
 
     def set_completeness_data(self):
+        # Completeness data is only collected for the 2012 cycle;
+        # nothing to do for assessments without it.
         pass
 
     def _get_2018_adequacy_score(self):
@@ -701,22 +715,22 @@ class NationalDescriptorArticleView2024(NationalDescriptorArticleView):
         art_2018_id = self.context.getId().replace('-2024', '')
 
         if art_2018_id not in descriptor_folder:
-            return 0, 'Not found'
+            return 0, NOT_FOUND
 
         art_2018_folder = descriptor_folder[art_2018_id]
 
         if not hasattr(art_2018_folder, 'saved_assessment_data'):
-            return 0, 'Not found'
+            return 0, NOT_FOUND
 
         data_2018 = art_2018_folder.saved_assessment_data.last()
         if not data_2018:
-            return 0, 'Not found'
+            return 0, NOT_FOUND
 
         art_2018 = self.article.replace('-2024', '')
         questions_2018 = NAT_DESC_QUESTIONS.get(art_2018, [])
 
         if not questions_2018:
-            return 0, 'Not found'
+            return 0, NOT_FOUND
 
         elements = questions_2018[0].get_all_assessed_elements(
             self.descriptor_obj,
@@ -741,7 +755,7 @@ class NationalDescriptorArticleView2024(NationalDescriptorArticleView):
             'conclusion'][1]
 
         if score_value == '-':
-            return 0, 'Not relevant'
+            return 0, NOT_RELEVANT_2
 
         return score_value, conclusion
 
@@ -780,8 +794,8 @@ class NationalDescriptorArticleView2024(NationalDescriptorArticleView):
             self.assessment_data_2012 = self.assessment_data_2012_tpl(
                 data=assessments_2012
             )
-        except:
-            logger.exception("Could not get assessment data for 2012")
+        except Exception:
+            logger.exception(COULD_NOT_GET_ASSESSMENT_DATA_FOR_2012)
             self.assessment_data_2012 = ''
 
         # Assessment data 2024
@@ -817,7 +831,7 @@ class NationalDescriptorArticleView2024(NationalDescriptorArticleView):
         )
 
         if self.assessment.phase_overall_scores.completeness['conclusion'][0] == '-':
-            change = 'Not relevant (-)'
+            change = NOT_RELEVANT
 
         # Compute change color using CHANGE_COLOR_TABLE
         if isinstance(change, int):
@@ -839,12 +853,12 @@ class NationalDescriptorArticleView2024(NationalDescriptorArticleView):
         # Assessment header 2024
         report_by_2024 = u'Commission'
         assessors_2024 = getattr(
-            self.context.saved_assessment_data, 'ass_new', 'Not assessed'
+            self.context.saved_assessment_data, 'ass_new', NOT_ASSESSED
         )
-        assess_date_2024 = data.get('assess_date', u'Not assessed')
-        source_file_2024 = ('To be addedd...', '.')
+        assess_date_2024 = data.get('assess_date', NOT_ASSESSED_2)
+        source_file_2024 = (TO_BE_ADDEDD, '.')
 
-        can_edit = self.check_permission('wise.msfd: Edit Assessment')
+        can_edit = self.check_permission(WISE_MSFD_EDIT_ASSESSMENT)
         show_edit_assessors = self.assessor_list and can_edit
 
         file_version = self.get_file_version(self.country_date_assessed)
@@ -969,7 +983,7 @@ class NationalDescriptorArticleViewCrossCutting(NationalDescriptorArticleView):
             if question_id in question_ids:
                 return section_name, conclusion, conclusion_color
 
-        return ('Not found', 'Not relevant', '0')
+        return (NOT_FOUND, NOT_RELEVANT_2, '0')
 
     @property
     def article(self):
@@ -1049,7 +1063,7 @@ class NationalDescriptorArticleViewCrossCutting(NationalDescriptorArticleView):
 
         # if 2018 adequacy is not relevant, change since 2012 is not relevant
         if assessment.phase_overall_scores.adequacy['conclusion'][0] == '-':
-            change = 'Not relevant (-)'
+            change = NOT_RELEVANT
 
         self.assessment_formatted = assessment
         self.progress_assessment = data.get(
@@ -1068,12 +1082,12 @@ class NationalDescriptorArticleViewCrossCutting(NationalDescriptorArticleView):
         report_by_2018 = u'Commission'
         # assessors_2018 = self.context.saved_assessment_data.assessors
         assessors_2018 = getattr(
-            self.context.saved_assessment_data, 'ass_new', 'Not assessed'
+            self.context.saved_assessment_data, 'ass_new', NOT_ASSESSED
         )
-        assess_date_2018 = data.get('assess_date', u'Not assessed')
-        source_file_2018 = ('To be addedd...', '.')
+        assess_date_2018 = data.get('assess_date', NOT_ASSESSED_2)
+        source_file_2018 = (TO_BE_ADDEDD, '.')
 
-        can_edit = self.check_permission('wise.msfd: Edit Assessment')
+        can_edit = self.check_permission(WISE_MSFD_EDIT_ASSESSMENT)
         show_edit_assessors = self.assessor_list and can_edit
 
         file_version = self.get_file_version(self.country_date_assessed)
@@ -1167,7 +1181,7 @@ class NationalDescriptorArticleView2016(NationalDescriptorArticleView):
     def get_conclusion_color(self, score):
         try:
             score = int(score)
-        except:
+        except Exception:
             pass
 
         conclusion_color = CONCLUSION_COLOR_TABLE.get(score, 0)
@@ -1208,10 +1222,10 @@ class NationalDescriptorArticleView2016(NationalDescriptorArticleView):
             )
             report_access = assessments_2012[0].SourceFile
 
-        except:
-            logger.exception("Could not get assessment data for 2012")
-            self.assessment_data_2016 = 'Not found'
-            report_access = 'Not found'
+        except Exception:
+            logger.exception(COULD_NOT_GET_ASSESSMENT_DATA_FOR_2012)
+            self.assessment_data_2016 = NOT_FOUND
+            report_access = NOT_FOUND
 
         # Recommendations
         recommendations = get_recommendation_data_2016_art1314(
@@ -1370,13 +1384,13 @@ class NationalDescriptorSecondaryArticleView(NationalDescriptorArticleView):
                 self.get_assessment_head_data_2012(self.article,
                                                    self.country_region_code,
                                                    self._country_folder.id)
-        except:
-            logger.exception("Could not get assessment data for 2012")
+        except Exception:
+            logger.exception(COULD_NOT_GET_ASSESSMENT_DATA_FOR_2012)
             self.assessment_data_2012 = ''
             score_2012 = 100
-            conclusion_2012 = 'Not found'
+            conclusion_2012 = NOT_FOUND
             report_by, assessors, assess_date, source_file = [
-                'Not found'] * 3 + [('Not found', '')]
+                NOT_FOUND] * 3 + [(NOT_FOUND, '')]
 
         # Assessment header 2012
 
@@ -1429,12 +1443,12 @@ class NationalDescriptorSecondaryArticleView(NationalDescriptorArticleView):
         report_by_2018 = u'Commission'
         # assessors_2018 = self.context.saved_assessment_data.assessors
         assessors_2018 = getattr(
-            self.context.saved_assessment_data, 'ass_new', 'Not assessed'
+            self.context.saved_assessment_data, 'ass_new', NOT_ASSESSED
         )
-        assess_date_2018 = data.get('assess_date', u'Not assessed')
-        source_file_2018 = ('To be addedd...', '.')
+        assess_date_2018 = data.get('assess_date', NOT_ASSESSED_2)
+        source_file_2018 = (TO_BE_ADDEDD, '.')
 
-        can_edit = self.check_permission('wise.msfd: Edit Assessment')
+        can_edit = self.check_permission(WISE_MSFD_EDIT_ASSESSMENT)
         show_edit_assessors = self.assessor_list and can_edit
 
         self.assessment_header_2018_html = self.assessment_header_template(
@@ -1475,7 +1489,7 @@ class AssessmentPDFMixin(object):
         return fname
 
     def _get_toc(self):
-        xsl_file = resource_filename('wise.msfd', 'data/pdf_toc.xsl'),
+        xsl_file = resource_filename(WISE_MSFD, 'data/pdf_toc.xsl'),
 
         toc = {"xsl-style-sheet": xsl_file}
 
@@ -1483,9 +1497,9 @@ class AssessmentPDFMixin(object):
 
     def _get_css(self):
         return [
-            resource_filename('wise.msfd',
+            resource_filename(WISE_MSFD,
                               'static/wise/dist/css/compliance.css'),
-            resource_filename('wise.msfd',
+            resource_filename(WISE_MSFD,
                               'static/wise/dist/css/pdf_export.css'),
         ]
 
@@ -1494,10 +1508,10 @@ class AssessmentPDFMixin(object):
 
     def download_pdf(self):
         options = {
-            'margin-top': '0.5in',
-            'margin-right': '0.5in',
-            'margin-bottom': '0.5in',
-            'margin-left': '0.5in',
+            'margin-top': C_0_5IN,
+            'margin-right': C_0_5IN,
+            'margin-bottom': C_0_5IN,
+            'margin-left': C_0_5IN,
             'footer-font-size': '7',
             'footer-right': '[page]',
             'encoding': "UTF-8",
@@ -1542,7 +1556,7 @@ class NatDescCountryOverviewAssessments(NationalDescriptorCountryOverview,
     def get_url_art12_2012(self):
         article = 'Article 12 (Art.8-9-10)'
         country_code = self.country_code
-        report_type = 'Commission technical assessment - national'
+        report_type = COMMISSION_TECHNICAL_ASSESSMENT_NATIONAL
         task_product = 'Assessment of 2012 Art. 8-9-10 reports'
 
         return self.get_msfd_url(article, country_code,
@@ -1551,7 +1565,7 @@ class NatDescCountryOverviewAssessments(NationalDescriptorCountryOverview,
     def get_url_art12_2014(self):
         article = 'Article 12 (Art.11)'
         country_code = self.country_code
-        report_type = 'Commission technical assessment - national'
+        report_type = COMMISSION_TECHNICAL_ASSESSMENT_NATIONAL
         task_product = 'Assessment of 2014 Art. 11 reports'
 
         return self.get_msfd_url(article, country_code,
@@ -1560,7 +1574,7 @@ class NatDescCountryOverviewAssessments(NationalDescriptorCountryOverview,
     def get_url_art12_2016(self):
         article = 'Article 16 (Art.13-14)'
         country_code = self.country_code
-        report_type = 'Commission technical assessment - national'
+        report_type = COMMISSION_TECHNICAL_ASSESSMENT_NATIONAL
         task_product = 'Assessment of 2016 Art. 13-14 reports'
 
         return self.get_msfd_url(article, country_code,

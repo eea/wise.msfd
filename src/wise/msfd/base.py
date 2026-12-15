@@ -154,7 +154,7 @@ class BaseUtil(object):
         """format_reported_date"""
         try:
             reported_date = reported_date.strftime('%Y %b %d')
-        except:
+        except Exception:
             pass
 
         return reported_date
@@ -243,7 +243,7 @@ class BaseUtil(object):
         mc = sql2018.MarineReportingUnit
         try:
             mru = self.get_marine_unit_id()
-        except:
+        except Exception:
             return ''
 
         count, data = get_all_specific_columns(
@@ -270,7 +270,7 @@ class BaseUtil(object):
         mc = sql.t_MSFD4_GegraphicalAreasID
         try:
             mru = self.get_marine_unit_id()
-        except:
+        except Exception:
             return ''
 
         count, data = get_all_specific_columns(
@@ -403,7 +403,7 @@ class BaseEnhancedForm(object):
                     # Art9 2012 Art6 strange error
                     try:
                         field.default = value
-                    except:
+                    except Exception:
                         continue
                     widget.field = field
                     widget.ignoreRequest = True

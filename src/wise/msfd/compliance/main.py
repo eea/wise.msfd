@@ -112,39 +112,6 @@ class RecommendationsView(BaseComplianceView):
         'Applicable MS or (sub)region', 'Applicable descriptors', 'Edit'
     ]
 
-    __topics = (
-        'Allocation of species to species groups',
-        'Assess progress with targets',
-        'Assessment methodology',
-        'Assessment scales/areas',
-        'Coherence of extent to which GES is achieved',
-        'Coherent assessment methodology',
-        'Coherent qualitative GES description',
-        'Coherent quantitative GES determination',
-        'Coherent set of elements',
-        'Coherent use of primary criteria',
-        'Coherent use of secondary criteria',
-        'Extent to which GES is achieved',
-        'Features and elements assessed',
-        'Good status based on low risk',
-        'Guidance on good status based on low risk',
-        'Guidance on quantitative GES determination',
-        'Integrated MSFD and Birds Directive assessments',
-        'Key pressures in (sub)region',
-        'Key pressures preventing GES',
-        'Link target to direct measures',
-        'Lists of parameters and units for reporting',
-        'Measurable joint targets',
-        'Measurable targets',
-        '(Sub)regional targets',
-        'Qualitative GES description',
-        'Quantify gap to GES',
-        'Quantitative GES determination',
-        'Targets for key pressures',
-        'Use of primary criteria',
-        'Use of secondary criteria',
-    )
-
     @property
     def topics(self):
         site = portal.get()
@@ -336,6 +303,8 @@ class ViewComplianceModule(BaseComplianceView):
 
     @property
     def national_descriptors(self):
+        # No national descriptors in this context; kept so that
+        # templates can rely on the attribute existing.
         pass
 
     @property

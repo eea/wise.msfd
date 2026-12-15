@@ -39,6 +39,8 @@ from wise.msfd.explorer.providers.summary import (
 )
 from wise.msfd.explorer.serializers import country_label, to_text
 
+C_2024_REPORTING_EXERCISE = '2024 reporting exercise'
+
 
 class Article9Cycle2024Provider(MruRegionMixin, BaseProvider):
     """GES determinations reported under Article 9 for 2024-2030."""
@@ -46,8 +48,8 @@ class Article9Cycle2024Provider(MruRegionMixin, BaseProvider):
     article = '9'
     article_slug = 'determination-of-good-environmental-status'
     cycle = '2024'
-    cycle_label = '2024 reporting exercise'
-    cycle_display = '2024 reporting exercise'
+    cycle_label = C_2024_REPORTING_EXERCISE
+    cycle_display = C_2024_REPORTING_EXERCISE
     record_title = 'Article 9 (GES determination)'
     session_name = '2024'
 
@@ -145,7 +147,7 @@ class Article9Cycle2024Provider(MruRegionMixin, BaseProvider):
         Column(
             'ReportingPeriod',
             'Reporting period',
-            static='2024 reporting exercise',
+            static=C_2024_REPORTING_EXERCISE,
             min_width=160,
         ),
     )

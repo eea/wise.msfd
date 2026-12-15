@@ -18,6 +18,9 @@ from .vocabulary import get_all_countries, REGIONAL_DESCRIPTORS_REGIONS
 from ..db import get_all_records, use_db_session
 from ..sql2018 import ART11JRCAssessment
 
+COMMISSION_REPORT = 'Commission report'
+COMMISSION_STAFF_WORKING_DOCUMENT = 'Commission Staff Working Document'
+
 # TODO make REPORTING_HISTORY_ENV get data from IMSFDReportingHistoryFolder
 # _msfd_reporting_history_data
 
@@ -316,8 +319,8 @@ class LandingpageDataMixin:
 
         links = (
             # article, report_type, task_product
-            (msfd_article, 'Commission report', task_product),
-            (msfd_article, 'Commission Staff Working Document', task_product)
+            (msfd_article, COMMISSION_REPORT, task_product),
+            (msfd_article, COMMISSION_STAFF_WORKING_DOCUMENT, task_product)
         )
 
         return self._get_from_env_multilink(links)
@@ -328,8 +331,8 @@ class LandingpageDataMixin:
 
         links = (
             # article, report_type, task_product
-            (msfd_article, 'Commission report', task_product),
-            (msfd_article, 'Commission Staff Working Document', task_product)
+            (msfd_article, COMMISSION_REPORT, task_product),
+            (msfd_article, COMMISSION_STAFF_WORKING_DOCUMENT, task_product)
         )
 
         return self._get_from_env_multilink(links)
@@ -362,8 +365,8 @@ class LandingpageDataMixin:
         task_product = args[3]
         links = (
             # article, report_type, task_product
-            (msfd_article, 'Commission report', task_product),
-            (msfd_article, 'Commission Staff Working Document', task_product),
+            (msfd_article, COMMISSION_REPORT, task_product),
+            (msfd_article, COMMISSION_STAFF_WORKING_DOCUMENT, task_product),
         )
 
         return self._get_from_env_multilink(links)
@@ -387,7 +390,7 @@ class LandingpageDataMixin:
         links = (
             # article, report_type, task_product
             (msfd_article, 'Commission decision', task_product),
-            (msfd_article, 'Commission Staff Working Document', task_product),
+            (msfd_article, COMMISSION_STAFF_WORKING_DOCUMENT, task_product),
         )
 
         return self._get_from_env_multilink(links)
@@ -397,8 +400,8 @@ class LandingpageDataMixin:
         task_product = args[3]
         links = (
             # article, report_type, task_product
-            (msfd_article, 'Commission report', task_product),
-            (msfd_article, 'Commission Staff Working Document', task_product),
+            (msfd_article, COMMISSION_REPORT, task_product),
+            (msfd_article, COMMISSION_STAFF_WORKING_DOCUMENT, task_product),
             (msfd_article, 'Commission in-depth assessment (JRC)',
              task_product),
         )

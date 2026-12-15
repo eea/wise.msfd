@@ -53,6 +53,8 @@ from wise.msfd.explorer.providers.summary import (
 )
 from wise.msfd.explorer.serializers import country_label, to_text
 
+C_2018_REPORTING_EXERCISE = '2018 reporting exercise'
+
 #: delimiter the child-table values are packed with; the matching bullet list
 #: columns and facets read it back.
 MULTI_SEPARATOR = ';'
@@ -93,8 +95,8 @@ class Article9Cycle2018Provider(MruRegionMixin, BaseProvider):
     article = '9'
     article_slug = 'determination-of-good-environmental-status'
     cycle = '2018'
-    cycle_label = '2018 reporting exercise'
-    cycle_display = '2018 reporting exercise'
+    cycle_label = C_2018_REPORTING_EXERCISE
+    cycle_display = C_2018_REPORTING_EXERCISE
     record_title = 'Article 9 (GES determination)'
     session_name = '2018'
 
@@ -237,7 +239,7 @@ class Article9Cycle2018Provider(MruRegionMixin, BaseProvider):
         Column(
             'ReportingPeriod',
             'Reporting period',
-            static='2018 reporting exercise',
+            static=C_2018_REPORTING_EXERCISE,
             min_width=160,
         ),
     )

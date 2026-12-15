@@ -4,8 +4,8 @@ module.exports = function (grunt) {
   grunt.loadNpmTasks('grunt-cache-breaker');
 
   // Config
-  var merge = require('merge'),
-    config = {};
+  const merge = require('merge');
+  let config = {};
 
   config.path = {
     static: '.',

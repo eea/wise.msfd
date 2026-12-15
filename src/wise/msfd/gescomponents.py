@@ -18,6 +18,9 @@ from wise.msfd.utils import (ItemLabel, _parse_files_in_location,
                              get_element_by_id, natural_sort_key)
 import six
 
+D6_D1 = 'D6/D1'
+D4_D1 = 'D4/D1'
+
 logger = logging.getLogger('wise.msfd')
 
 # GES criterias have been used in 2010/2012 reports and then revamped for 2018
@@ -202,10 +205,10 @@ class Descriptor(ItemLabel):
         res.add(self.id)
 
         if self.id == 'D6':
-            res.add('D6/D1')
+            res.add(D6_D1)
 
         if self.id == 'D4':
-            res.add('D4/D1')
+            res.add(D4_D1)
 
         # TODO why it is commented
         # if self.id.startswith('D1.'):
@@ -445,10 +448,10 @@ def get_descriptor(descriptor=None):
     :param descriptor: descriptor id, ex D5
     """
 
-    if descriptor == 'D6/D1':
+    if descriptor == D6_D1:
         descriptor = 'D6'
 
-    if descriptor == 'D4/D1':
+    if descriptor == D4_D1:
         descriptor = 'D4'
 
     return GES_DESCRIPTORS[descriptor]
@@ -474,9 +477,9 @@ def get_criterion(ges_id):
 
 def get_ges_component(ges_id):
     """get_ges_component"""
-    if ges_id.upper() == 'D6/D1':
+    if ges_id.upper() == D6_D1:
         ges_id = 'D6'
-    elif ges_id.upper() == 'D4/D1':
+    elif ges_id.upper() == D4_D1:
         ges_id = 'D4'
 
     if is_descriptor(ges_id):
@@ -870,8 +873,8 @@ def parse_features():
             continue
 
         descs = set([f['descriptor']
-                     .replace('D6/D1', 'D6')
-                     .replace('D4/D1', 'D4')
+                     .replace(D6_D1, 'D6')
+                     .replace(D4_D1, 'D4')
 
                      for f in FEATURES
 

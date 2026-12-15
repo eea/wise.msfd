@@ -99,7 +99,7 @@ class A18Measures2024Form(EmbeddedForm):
     fields = Fields(interfaces.ICountryCode2024A18)
     fields['member_states'].widgetFactory = CheckBoxFieldWidget
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         return A18GES2024Form(self, self.request)
 
     @db.use_db_session('2024')
@@ -130,7 +130,7 @@ class A18GES2024Form(EmbeddedForm):
 
     session_name = '2024'
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         klass = self.context.display_klass
 
         return klass(self, self.request)
@@ -144,7 +144,7 @@ class Article2024Form(EmbeddedForm):
 
     fields = Fields(interfaces.IReportType2024)
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         klass = self.data.get('report_type')
 
         return klass(self, self.request)
@@ -165,5 +165,5 @@ class Article18_2024Form(EmbeddedForm):
         if subform is not None:
             self.subform = subform
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         return A18Measures2024Form(self, self.request)

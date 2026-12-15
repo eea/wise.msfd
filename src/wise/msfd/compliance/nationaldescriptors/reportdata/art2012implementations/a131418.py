@@ -551,7 +551,7 @@ class Article18(Article13):
 
         return order
 
-    def _make_item(self, exception_node):
+    def _make_item(self, exception_node, mru=None, further_info=None):
         item = A18Item(self, exception_node)
 
         return item

@@ -19,6 +19,8 @@ from wise.msfd.utils import like_pattern
 from . import db, sql, sql_extra, sql2018, sql2024
 from .labels import COMMON_LABELS, GES_LABELS
 
+MSFD_DATABASE_IS_TIMED_OUT = "MSFD database is timed out"
+
 # from wise.msfd.cache import cache
 
 logger = logging.getLogger('wise.msfd')
@@ -96,7 +98,7 @@ def db_vocab(table, column, sort_helper=None):
     for x in res:
         try:
             simple_term = SimpleTerm(x, x, COMMON_LABELS.get(x, x))
-        except:
+        except Exception:
             # TODO find a way to create a vocab term with accented chars ex.
             # Nordostatlanten (ANS) och Östersjön (BAL)
             continue
@@ -108,7 +110,7 @@ def db_vocab(table, column, sort_helper=None):
     # terms = [SimpleTerm(x, x, COMMON_LABELS.get(x, x)) for x in res]
     try:
         terms.sort(key=sort_helper)
-    except:
+    except Exception:
         pass
 
     vocab = SimpleVocabulary(terms)
@@ -1261,7 +1263,7 @@ def a2012_ges_components_art10(context):
         res = set([x[0] for x in q])
     except Exception:
         sess.rollback()
-        logger.exception("MSFD database is timed out")
+        logger.exception(MSFD_DATABASE_IS_TIMED_OUT)
         return vocab_from_values([])
 
     return vocab_from_values(res)
@@ -1348,7 +1350,7 @@ def a2024_country_a8(context):
         countries = [row[0] for row in res if row[0]]
     except Exception:
         sess.rollback()
-        logger.exception("MSFD database is timed out")
+        logger.exception(MSFD_DATABASE_IS_TIMED_OUT)
         return vocab_from_values([])
 
     return vocab_from_values(countries)
@@ -1385,7 +1387,7 @@ def a2024_ges_component_a8(context):
                         all_components.add(comp)
     except Exception:
         sess.rollback()
-        logger.exception("MSFD database is timed out")
+        logger.exception(MSFD_DATABASE_IS_TIMED_OUT)
         return vocab_from_values([])
 
     return vocab_from_values(all_components)
@@ -1418,7 +1420,7 @@ def a2024_feature_a8(context):
         features = sorted([row[0] for row in q if row[0]])
     except Exception:
         sess.rollback()
-        logger.exception("MSFD database is timed out")
+        logger.exception(MSFD_DATABASE_IS_TIMED_OUT)
         return vocab_from_values([])
 
     return vocab_from_values(features)
@@ -1456,7 +1458,7 @@ def a2024_marine_reporting_unit_a8(context):
         mrus = sorted([row[0] for row in q if row[0]])
     except Exception:
         sess.rollback()
-        logger.exception("MSFD database is timed out")
+        logger.exception(MSFD_DATABASE_IS_TIMED_OUT)
         return vocab_from_values([])
 
     return vocab_from_values(mrus)
@@ -1474,7 +1476,7 @@ def a2024_country_a9(context):
         countries = [row[0] for row in res if row[0]]
     except Exception:
         sess.rollback()
-        logger.exception("MSFD database is timed out")
+        logger.exception(MSFD_DATABASE_IS_TIMED_OUT)
         return vocab_from_values([])
 
     return vocab_from_values(countries)
@@ -1511,7 +1513,7 @@ def a2024_ges_component_a9(context):
                         all_components.add(comp)
     except Exception:
         sess.rollback()
-        logger.exception("MSFD database is timed out")
+        logger.exception(MSFD_DATABASE_IS_TIMED_OUT)
         return vocab_from_values([])
 
     return vocab_from_values(all_components)
@@ -1555,7 +1557,7 @@ def a2024_feature_a9(context):
                         all_features.add(feat)
     except Exception:
         sess.rollback()
-        logger.exception("MSFD database is timed out")
+        logger.exception(MSFD_DATABASE_IS_TIMED_OUT)
         return vocab_from_values([])
 
     return vocab_from_values(sorted(all_features))
@@ -1593,7 +1595,7 @@ def a2024_marine_reporting_unit_a9(context):
         mrus = sorted([row[0] for row in q if row[0]])
     except Exception:
         sess.rollback()
-        logger.exception("MSFD database is timed out")
+        logger.exception(MSFD_DATABASE_IS_TIMED_OUT)
         return vocab_from_values([])
 
     return vocab_from_values(mrus)
@@ -1611,7 +1613,7 @@ def a2024_country_a10(context):
         countries = [row[0] for row in res if row[0]]
     except Exception:
         sess.rollback()
-        logger.exception("MSFD database is timed out")
+        logger.exception(MSFD_DATABASE_IS_TIMED_OUT)
         return vocab_from_values([])
 
     return vocab_from_values(countries)
@@ -1630,7 +1632,7 @@ def a2024_country_a18(context):
         countries = [row[0] for row in res if row[0]]
     except Exception:
         sess.rollback()
-        logger.exception("MSFD database is timed out")
+        logger.exception(MSFD_DATABASE_IS_TIMED_OUT)
         return vocab_from_values([])
 
     return vocab_from_values(countries)
@@ -1667,7 +1669,7 @@ def a2024_ges_component_a10(context):
                         all_components.add(comp)
     except Exception:
         sess.rollback()
-        logger.exception("MSFD database is timed out")
+        logger.exception(MSFD_DATABASE_IS_TIMED_OUT)
         return vocab_from_values([])
 
     return vocab_from_values(all_components)
@@ -1711,7 +1713,7 @@ def a2024_feature_a10(context):
                         all_features.add(feat)
     except Exception:
         sess.rollback()
-        logger.exception("MSFD database is timed out")
+        logger.exception(MSFD_DATABASE_IS_TIMED_OUT)
         return vocab_from_values([])
 
     return vocab_from_values(sorted(all_features))
@@ -1749,7 +1751,7 @@ def a2024_marine_reporting_unit_a10(context):
         mrus = sorted([row[0] for row in q if row[0]])
     except Exception:
         sess.rollback()
-        logger.exception("MSFD database is timed out")
+        logger.exception(MSFD_DATABASE_IS_TIMED_OUT)
         return vocab_from_values([])
 
     return vocab_from_values(mrus)
@@ -1770,7 +1772,7 @@ def a2024_country_a19_ind(context):
         countries = [row[0] for row in res if row[0]]
     except Exception:
         sess.rollback()
-        logger.exception("MSFD database is timed out")
+        logger.exception(MSFD_DATABASE_IS_TIMED_OUT)
         return vocab_from_values([])
 
     return vocab_from_values(countries)
@@ -1807,7 +1809,7 @@ def a2024_ges_component_a19_ind(context):
                         all_components.add(comp)
     except Exception:
         sess.rollback()
-        logger.exception("MSFD database is timed out")
+        logger.exception(MSFD_DATABASE_IS_TIMED_OUT)
         return vocab_from_values([])
 
     return vocab_from_values(sorted(all_components))
@@ -1854,7 +1856,7 @@ def a2024_feature_a19_ind(context):
                         all_features.add(feat)
     except Exception:
         sess.rollback()
-        logger.exception("MSFD database is timed out")
+        logger.exception(MSFD_DATABASE_IS_TIMED_OUT)
         return vocab_from_values([])
 
     return vocab_from_values(sorted(all_features))

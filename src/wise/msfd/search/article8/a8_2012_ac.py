@@ -10,6 +10,11 @@ from wise.msfd.search.interfaces import IA81Form
 from wise.msfd.search.utils import (register_form_a8_2012, register_form_section,
                                     register_subform)
 
+PT_EXTRA_DATA_ITEM_PT = '../pt/extra-data-item.pt'
+STATUS_ASSESSMENT = 'Status Assessment'
+PRESSURES_AND_IMPACTS = 'Pressures and impacts'
+STATUS_INDICATOR = 'Status Indicator'
+
 
 @register_form_a8_2012
 class A81aForm(EmbeddedForm):
@@ -29,7 +34,7 @@ class A81aForm(EmbeddedForm):
         'col_filename': 'MSFD8a_Import_FileName'
     }
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         # klass = self.data.get('theme')
         #
         # return super(A81aForm, self).get_subform(klass)
@@ -46,7 +51,7 @@ class A81aEcoSubForm(MarineUnitIDSelectForm2012):
     title = 'Ecosystem(s)'
     mapper_class = sql.MSFD8aEcosystem
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         return A81aEcoItemDisplay(self, self.request)
 
     def download_results(self):
@@ -106,7 +111,7 @@ class A81aEcoItemDisplay(MultiItemDisplayForm):
 
 @register_form_section(A81aEcoItemDisplay)
 class A81aEcosystemPressures(ItemDisplay):
-    title = 'Pressures and impacts'
+    title = PRESSURES_AND_IMPACTS
 
     blacklist = ['MSFD8a_Ecosystem']
 
@@ -121,9 +126,9 @@ class A81aEcosystemPressures(ItemDisplay):
 
 @register_form_section(A81aEcoItemDisplay)
 class A81aEcosystemAsessment(ItemDisplay):
-    title = 'Status Assessment'
+    title = STATUS_ASSESSMENT
 
-    extra_data_template = ViewPageTemplateFile('../pt/extra-data-item.pt')
+    extra_data_template = ViewPageTemplateFile(PT_EXTRA_DATA_ITEM_PT)
 
     blacklist = ['MSFD8a_Ecosystem', 'MSFD8a_Ecosystem_StatusAssessment']
 
@@ -146,7 +151,7 @@ class A81aEcosystemAsessment(ItemDisplay):
         )
         # ft = pivot_data(res, 'FeatureType')
 
-        return 'Status Indicator', item
+        return STATUS_INDICATOR, item
 
 
 # endregion Ecosystem
@@ -161,7 +166,7 @@ class A81aFunctSubForm(MarineUnitIDSelectForm2012):
     title = 'Functional group(s)'
     mapper_class = sql.MSFD8aFunctional
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         return A81aFunctItemDisplay(self, self.request)
 
     def download_results(self):
@@ -220,7 +225,7 @@ class A81aFunctItemDisplay(MultiItemDisplayForm):
 
 @register_form_section(A81aFunctItemDisplay)
 class A81aFunctionalGroupPressures(ItemDisplay):
-    title = 'Pressures and impacts'
+    title = PRESSURES_AND_IMPACTS
 
     blacklist = ['MSFD8a_Functional']
     use_blacklist = True
@@ -236,9 +241,9 @@ class A81aFunctionalGroupPressures(ItemDisplay):
 
 @register_form_section(A81aFunctItemDisplay)
 class A81aFunctionalGroupAsessment(ItemDisplay):
-    title = 'Status Assessment'
+    title = STATUS_ASSESSMENT
 
-    extra_data_template = ViewPageTemplateFile('../pt/extra-data-item.pt')
+    extra_data_template = ViewPageTemplateFile(PT_EXTRA_DATA_ITEM_PT)
 
     blacklist = ['MSFD8a_Functional', 'MSFD8a_Functional_StatusAssessment']
 
@@ -261,7 +266,7 @@ class A81aFunctionalGroupAsessment(ItemDisplay):
         )
         # ft = pivot_data(res, 'FeatureType')
 
-        return 'Status Indicator', item
+        return STATUS_INDICATOR, item
 
 # endregion Functional Group
 
@@ -275,7 +280,7 @@ class A81aHabitatSubForm(MarineUnitIDSelectForm2012):
     title = 'Habitat(s)'
     mapper_class = sql.MSFD8aHabitat
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         return A81aHabitatItemDisplay(self, self.request)
 
     def download_results(self):
@@ -335,7 +340,7 @@ class A81aHabitatItemDisplay(MultiItemDisplayForm):
 
 @register_form_section(A81aHabitatItemDisplay)
 class A81aHabitatPressures(ItemDisplay):
-    title = 'Pressures and impacts'
+    title = PRESSURES_AND_IMPACTS
 
     blacklist = ['MSFD8a_Habitat']
     use_blacklist = True
@@ -351,9 +356,9 @@ class A81aHabitatPressures(ItemDisplay):
 
 @register_form_section(A81aHabitatItemDisplay)
 class A81aHabitatAsessment(ItemDisplay):
-    title = 'Status Assessment'
+    title = STATUS_ASSESSMENT
 
-    extra_data_template = ViewPageTemplateFile('../pt/extra-data-item.pt')
+    extra_data_template = ViewPageTemplateFile(PT_EXTRA_DATA_ITEM_PT)
 
     blacklist = ['MSFD8a_Habitat', 'MSFD8a_Habitat_StatusAssessment']
 
@@ -376,7 +381,7 @@ class A81aHabitatAsessment(ItemDisplay):
         )
         # ft = pivot_data(res, 'FeatureType')
 
-        return 'Status Indicator', item
+        return STATUS_INDICATOR, item
 
 # endregion Habitat(s)
 
@@ -390,7 +395,7 @@ class A81aSpeciesSubForm(MarineUnitIDSelectForm2012):
     title = 'Species(s)'
     mapper_class = sql.MSFD8aSpecy
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         return A81aSpeciesItemDisplay(self, self.request)
 
     def download_results(self):
@@ -450,7 +455,7 @@ class A81aSpeciesItemDisplay(MultiItemDisplayForm):
 
 @register_form_section(A81aSpeciesItemDisplay)
 class A81aSpeciesPressures(ItemDisplay):
-    title = 'Pressures and impacts'
+    title = PRESSURES_AND_IMPACTS
 
     blacklist = ['MSFD8a_Species']
     use_blacklist = True
@@ -466,9 +471,9 @@ class A81aSpeciesPressures(ItemDisplay):
 
 @register_form_section(A81aSpeciesItemDisplay)
 class A81aSpeciesAsessment(ItemDisplay):
-    title = 'Status Assessment'
+    title = STATUS_ASSESSMENT
 
-    extra_data_template = ViewPageTemplateFile('../pt/extra-data-item.pt')
+    extra_data_template = ViewPageTemplateFile(PT_EXTRA_DATA_ITEM_PT)
 
     blacklist = ['MSFD8a_Species', 'MSFD8a_Species_StatusAssessment']
 
@@ -491,7 +496,7 @@ class A81aSpeciesAsessment(ItemDisplay):
         )
         # ft = pivot_data(res, 'FeatureType')
 
-        return 'Status Indicator', item
+        return STATUS_INDICATOR, item
 
 # endregion Species(s)
 
@@ -505,7 +510,7 @@ class A81aOtherSubForm(MarineUnitIDSelectForm2012):
     title = 'Other(s)'
     mapper_class = sql.MSFD8aOther
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         return A81aOtherItemDisplay(self, self.request)
 
     # TODO MSFD8aOtherPressuresImpact table is missing
@@ -572,9 +577,9 @@ class A81aOtherItemDisplay(MultiItemDisplayForm):
 
 @register_form_section(A81aOtherItemDisplay)
 class A81aOtherAsessment(ItemDisplay):
-    title = 'Status Assessment'
+    title = STATUS_ASSESSMENT
 
-    extra_data_template = ViewPageTemplateFile('../pt/extra-data-item.pt')
+    extra_data_template = ViewPageTemplateFile(PT_EXTRA_DATA_ITEM_PT)
 
     blacklist = ['MSFD8a_Other', 'MSFD8a_Other_StatusAssessment']
 
@@ -599,7 +604,7 @@ class A81aOtherAsessment(ItemDisplay):
         # ft = pivot_data(res, 'FeatureType')
 
         if count:
-            return 'Status Indicator', item
+            return STATUS_INDICATOR, item
 
         return {}
 
@@ -615,7 +620,7 @@ class A81aNisSubForm(MarineUnitIDSelectForm2012):
     title = 'NIS Inventory'
     mapper_class = sql.MSFD8aNISInventory
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         return A81aNisItemDisplay(self, self.request)
 
     def download_results(self):
@@ -664,7 +669,7 @@ class A81aPhysicalSubForm(MarineUnitIDSelectForm2012):
     # title = 'D4 - Physical'
     mapper_class = sql.MSFD8aPhysical
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         return A81aPhysicalItemDisplay(self, self.request)
 
     def download_results(self):
@@ -716,12 +721,12 @@ class A81cForm(MarineUnitIDSelectForm2012):
     record_title = title = 'Article 8.1c (Economic and social analysis)'
     mapper_class = sql.MSFD8cUs
 
-    def get_available_marine_unit_ids(self):
+    def get_available_marine_unit_ids(self, parent=None):
         return super(A81cForm, self).get_available_marine_unit_ids(
             parent=self.context
         )
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         return A81cEconomicItemDisplay(self, self.request)
 
     def download_results(self):

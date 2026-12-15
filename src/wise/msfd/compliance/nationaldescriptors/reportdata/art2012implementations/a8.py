@@ -735,7 +735,7 @@ class Article8(BaseArticle2012):
                 for node in nodes:
                     try:
                         rep = ReportTag(node, NSMAP)
-                    except:
+                    except Exception:
                         # There are some cases when an empty node is reported
                         # and the ReportTag class cannot be initialized because
                         # MarineUnitID element is not present in the node

@@ -20,7 +20,7 @@ class A10Form(EmbeddedForm):
     fields = Fields(IA2012GesComponentsArt10)
     fields['ges_components'].widgetFactory = CheckBoxFieldWidget
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         return A10MRUForm(self, self.request)
 
     def download_results(self):
@@ -61,7 +61,7 @@ class A10Form(EmbeddedForm):
 class A10MRUForm(MarineUnitIDSelectForm2012):
     mapper_class = sql.MSFD10Target
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         return A10ItemDisplay(self, self.request)
 
 

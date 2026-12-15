@@ -18,6 +18,8 @@ from wise.msfd.search.utils import (register_form_art13,
                                     register_form_art1318_2016,
                                     register_form_art1318_reporting)
 
+ARTICLE_13_MEASURES = 'Article 13 - Measures'
+
 logger = logging.getLogger('wise.msfd')
 
 
@@ -44,7 +46,7 @@ class Article2016Form(EmbeddedForm):
 
     fields = Fields(interfaces.IReportType2016)
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         klass = self.data.get('report_type')
 
         return klass(self, self.request)
@@ -58,7 +60,7 @@ class Article2022Form(EmbeddedForm):
 
     fields = Fields(interfaces.IReportType2022)
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         klass = self.data.get('report_type')
 
         return klass(self, self.request)
@@ -69,7 +71,7 @@ class Article2022Form(EmbeddedForm):
 @register_form_art1318_2016
 class Article13_2016Form(EmbeddedForm):
     """Bridge: Article 13 - 2016"""
-    record_title = title = 'Article 13 - Measures'
+    record_title = title = ARTICLE_13_MEASURES
     report_type = "Measures"
     session_name = '2012'
 
@@ -82,17 +84,17 @@ class Article13_2016Form(EmbeddedForm):
         if subform is not None:
             self.subform = subform
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         return Article132016Form(self, self.request)
 
 
 class Article13Form(EmbeddedForm):
     """Article13Form - kept for backward compat"""
-    record_title = title = 'Article 13 - Measures'
+    record_title = title = ARTICLE_13_MEASURES
     fields = Fields(interfaces.IStartArticle13)
     session_name = '2012'
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         klass = self.data.get('reporting_period')
         session_name = klass.session_name
         db.threadlocals.session_name = session_name
@@ -103,7 +105,7 @@ class Article13Form(EmbeddedForm):
 @register_form_art13
 class Article132016Form(EmbeddedForm):
     """Article132016Form"""
-    record_title = 'Article 13 - Measures'
+    record_title = ARTICLE_13_MEASURES
     title = '2016 reporting exercise'
     report_type = "Measures"
     session_name = '2012'
@@ -111,7 +113,7 @@ class Article132016Form(EmbeddedForm):
     fields = Fields(interfaces.IArticles1314Region)
     fields['region_subregions'].widgetFactory = CheckBoxFieldWidget
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         return MemberStatesForm(self, self.request)
 
 
@@ -122,7 +124,7 @@ class MemberStatesForm(EmbeddedForm):
 
     fields['member_states'].widgetFactory = CheckBoxFieldWidget
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         mc = sql.MSFD13ReportingInfo
         report_type = self.context.report_type
         count, mrus = self.get_available_marine_unit_ids()
@@ -172,7 +174,7 @@ class MarineUnitIDsForm(MarineUnitIDSelectForm):
     def get_available_marine_unit_ids(self):
         return self.context.get_available_marine_unit_ids()
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         mc = sql.MSFD13ReportingInfo
         report_klass = self.get_form_data_by_key(self, 'report_type')
         report_type = report_klass.report_type
@@ -207,7 +209,7 @@ class UniqueCodesForm(EmbeddedForm):
 
     fields['unique_codes'].widgetFactory = CheckBoxFieldWidget
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         return A1314ItemDisplay(self, self.request)
 
 
@@ -256,7 +258,7 @@ class A1314ItemDisplay(ItemDisplayForm):
 
     def get_record_title(self):
         values = {
-            "Measures": 'Article 13 - Measures',
+            "Measures": ARTICLE_13_MEASURES,
             "Exceptions": 'Article 14 - Exceptions'
         }
 

@@ -30,7 +30,10 @@ from .base import BaseNatSummaryView
 from .descriptor_assessments import DescriptorLevelAssessments
 from .introduction import Introduction
 
-logger = logging.getLogger('wise.msfd')
+WISE_MSFD = 'wise.msfd'
+C_0_5IN = '0.5in'
+
+logger = logging.getLogger(WISE_MSFD)
 
 
 class AssessmentExportCover(BaseNatSummaryView):
@@ -278,9 +281,9 @@ class AssessmentSummaryView(BaseNatSummaryView):
 
     def _get_css(self):
         return [
-            resource_filename('wise.msfd',
+            resource_filename(WISE_MSFD,
                               'static/wise/dist/css/compliance.css'),
-            resource_filename('wise.msfd',
+            resource_filename(WISE_MSFD,
                               'static/wise/dist/css/pdf_export.css'),
         ]
 
@@ -295,7 +298,7 @@ class AssessmentSummaryView(BaseNatSummaryView):
         return cover_url
 
     def _get_toc(self):
-        xsl_file = resource_filename('wise.msfd', 'data/pdf_toc.xsl'),
+        xsl_file = resource_filename(WISE_MSFD, 'data/pdf_toc.xsl'),
 
         toc = {"xsl-style-sheet": xsl_file}
 
@@ -303,10 +306,10 @@ class AssessmentSummaryView(BaseNatSummaryView):
 
     def download_pdf(self):
         options = {
-            'margin-top': '0.5in',
-            'margin-right': '0.5in',
-            'margin-bottom': '0.5in',
-            'margin-left': '0.5in',
+            'margin-top': C_0_5IN,
+            'margin-right': C_0_5IN,
+            'margin-bottom': C_0_5IN,
+            'margin-left': C_0_5IN,
             'footer-font-size': '7',
             'footer-right': '[page]',
             'encoding': "UTF-8",

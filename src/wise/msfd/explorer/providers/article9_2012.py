@@ -53,6 +53,8 @@ from wise.msfd.explorer.serializers import (
     to_text,
 )
 
+C_2012_REPORTING_EXERCISE = '2012 reporting exercise'
+
 COUNTRY_COLUMN = 'MSFD9_Import_ReportingCountry'
 REGION_COLUMN = 'MSFD9_Import_ReportingRegion'
 
@@ -267,8 +269,8 @@ class Article9Cycle2012Provider(BaseProvider):
     article = '9'
     article_slug = 'determination-of-good-environmental-status'
     cycle = '2012'
-    cycle_label = '2012 reporting exercise'
-    cycle_display = '2012 reporting exercise'
+    cycle_label = C_2012_REPORTING_EXERCISE
+    cycle_display = C_2012_REPORTING_EXERCISE
     record_title = 'Article 9 (GES determination)'
     session_name = '2012'
 
@@ -392,7 +394,7 @@ class Article9Cycle2012Provider(BaseProvider):
         Column(
             'ReportingPeriod',
             'Reporting period',
-            static='2012 reporting exercise',
+            static=C_2012_REPORTING_EXERCISE,
             min_width=160,
         ),
     )

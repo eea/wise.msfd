@@ -18,9 +18,9 @@
 
   function getChild(data, childName) {
     var res = null;
-    $(data).each(function(){
-      if (this.i == childName) {
-        res = this;
+    $(data).each(function (index) {
+      if (data[index].i == childName) {
+        res = data[index];
       }
     });
     return res;

@@ -114,8 +114,8 @@ class MigrateEionetGroups(BrowserView):
                     obj, principal_counts, portal_groups,
                     seen_groups, dry_run=dry_run
                 )
-            except Exception as e:
-                logger.error("Error processing %s: %s", path, e)
+            except Exception:
+                logger.exception("Error processing %s", path)
 
             if not dry_run and total_objects % 1000 == 0:
                 transaction.commit()
@@ -124,8 +124,8 @@ class MigrateEionetGroups(BrowserView):
             if hasattr(obj, "objectValues"):
                 try:
                     children = obj.objectValues()
-                except Exception as e:
-                    logger.error("Error getting children for %s: %s", path, e)
+                except Exception:
+                    logger.exception("Error getting children for %s", path)
                     continue
 
                 for child in children:

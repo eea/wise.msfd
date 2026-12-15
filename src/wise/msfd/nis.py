@@ -43,6 +43,8 @@ from Products.Five import BrowserView
 from Products.CMFPlone.interfaces import IPloneSiteRoot
 from eea.progress.workflow.interfaces import IWorkflowProgress
 
+WORKFLOW_PROGRESS = "workflow.progress"
+
 
 logger = logging.getLogger('wise.msfd')
 
@@ -502,7 +504,7 @@ class WorkflowProgress(object):
 
     def __call__(self, expand=False):
         result = {
-            "workflow.progress": {
+            WORKFLOW_PROGRESS: {
                 "@id": "{}/@workflow.progress.nis".format(
                     self.context.absolute_url())
             }
@@ -515,11 +517,11 @@ class WorkflowProgress(object):
 
         progress = queryAdapter(self.context, IWorkflowProgress)
         if progress:
-            result["workflow.progress"]['steps'] = json_compatible(
+            result[WORKFLOW_PROGRESS]['steps'] = json_compatible(
                 progress.steps)
-            result["workflow.progress"]['done'] = json_compatible(
+            result[WORKFLOW_PROGRESS]['done'] = json_compatible(
                 progress.done)
-            result["workflow.progress"]['transitions'] = json_compatible(
+            result[WORKFLOW_PROGRESS]['transitions'] = json_compatible(
                 progress.transitions)
         return result
 
@@ -531,7 +533,7 @@ class WorkflowProgressGet(Service):
         """ Reply
         """
         info = WorkflowProgress(self.context, self.request)
-        return info(expand=True)["workflow.progress"]
+        return info(expand=True)[WORKFLOW_PROGRESS]
 
 
 @implementer(IPublishTraverse)

@@ -22,6 +22,8 @@ from zope.interface import Interface, implementer
 from collective.relationhelpers import api as relapi
 from wise.msfd.wisetheme.vocabulary import countries_vocabulary
 
+REGION_NAME = 'Region name'
+
 
 logger = logging.getLogger("wise.msfd")
 
@@ -151,7 +153,7 @@ class DemoSitesImportView(form.Form):
         # if (latitude and longitude and content.latitude == latitude
         #         and content.longitude == longitude):
         #     coords_match = True
-        name_ds = row.get('Name_DS', row.get('Region name', '')).strip()
+        name_ds = row.get('Name_DS', row.get(REGION_NAME, '')).strip()
         if (name_ds != '' and content.title != '' and
             (name_ds == content.title or name_ds in content.title or
              content.title in name_ds)):
@@ -181,7 +183,7 @@ class DemoSitesImportView(form.Form):
                 continue
 
             # one of these must match: name_ds or coordinates
-            name_ds = row.get('Name_DS', row.get('Region name'))
+            name_ds = row.get('Name_DS', row.get(REGION_NAME))
             if name_ds == content.title:
                 return content
 
@@ -375,7 +377,7 @@ class DemoSitesImportView(form.Form):
             objectives = row.get('Objectives/enablers', '').split(';')
             objectives = [x.strip() for x in objectives if x]
 
-        name_ds = row.get('Name_DS', row.get('Region name'))
+        name_ds = row.get('Name_DS', row.get(REGION_NAME))
         targets = row.get('Targets', '').split(';')
         targets = [x.strip() for x in targets]
 
@@ -445,7 +447,7 @@ class DemoSitesImportView(form.Form):
 
     def create_content(self, row, objective_csv):
         """create_content"""
-        name_ds = row.get('Name_DS', row.get('Region name'))
+        name_ds = row.get('Name_DS', row.get(REGION_NAME))
 
         if objective_csv:
             # print("Using objective from additional CSV!")

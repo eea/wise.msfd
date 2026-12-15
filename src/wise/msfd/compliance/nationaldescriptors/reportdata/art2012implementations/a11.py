@@ -1006,7 +1006,7 @@ class Article11Overview(Article11):
 
         self.cols = [item]
 
-    def _make_item(self, node):
+    def _make_item(self, node, subprog_node=None, subprog_name=None):
         return A11OverviewItem(self, node)
 
 

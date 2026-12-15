@@ -17,6 +17,10 @@ from wise.msfd.search import interfaces
 from wise.msfd.search.base import ItemDisplayForm
 from wise.msfd.search.utils import register_form_a8_2024, register_form_art8
 
+MSFD_DATABASE_IS_TIMED_OUT = "MSFD database is timed out"
+RELATED_INDICATOR_S = 'Related Indicator(s)'
+ARTICLE_8_1AB_GES_ASSESSMENTS = 'Article 8.1ab (GES assessments)'
+
 logger = logging.getLogger('wise.msfd')
 
 OVERALL_STATUS_BLACKLIST = (
@@ -41,7 +45,7 @@ CRITERIA_VALUES_DISPLAY_FIELDS = (
     'ValueUnit', 'ProportionThresholdValue',
     'ProportionValueAchieved', 'ProportionThresholdValueUnit',
     'TrendParameter', 'ParameterAchieved',
-    'DescriptionParameter', 'Related Indicator(s)',
+    'DescriptionParameter', RELATED_INDICATOR_S,
 )
 
 TREEVIEW_BLACKLIST = (
@@ -52,7 +56,7 @@ TREEVIEW_BLACKLIST = (
 
 
 class A2024Art8GesDisplay(ItemDisplayForm):
-    record_title = title = 'Article 8.1ab (GES assessments)'
+    record_title = title = ARTICLE_8_1AB_GES_ASSESSMENTS
     session_name = '2024'
 
     mapper_class = sql2024.t_ART8_GES_OverallStatus
@@ -234,9 +238,9 @@ class A2024Art8GesDisplay(ItemDisplayForm):
                                 ItemLabel(v, self.print_value(v))
                                 for v in indicators
                             ]
-                            cv['Related Indicator(s)'] = ItemList(values)
+                            cv[RELATED_INDICATOR_S] = ItemList(values)
                         else:
-                            cv['Related Indicator(s)'] = ''
+                            cv[RELATED_INDICATOR_S] = ''
 
                         crit_status['_criteria_values'].append(cv)
 
@@ -245,7 +249,7 @@ class A2024Art8GesDisplay(ItemDisplayForm):
                 final_rows.append(elem_status)
         except Exception:
             sess.rollback()
-            logger.exception("MSFD database is timed out")
+            logger.exception(MSFD_DATABASE_IS_TIMED_OUT)
             return []
 
         return sorted(final_rows, key=lambda d: d.get('Element', '') or '')
@@ -311,16 +315,16 @@ class A2024Art8GesDisplay(ItemDisplayForm):
                             ItemLabel(v, self.print_value(v))
                             for v in indicators
                         ]
-                        cv['Related Indicator(s)'] = ItemList(values)
+                        cv[RELATED_INDICATOR_S] = ItemList(values)
                     else:
-                        cv['Related Indicator(s)'] = ''
+                        cv[RELATED_INDICATOR_S] = ''
 
                     crit_status['_criteria_values'].append(cv)
 
                 final_rows.append(crit_status)
         except Exception:
             sess.rollback()
-            logger.exception("MSFD database is timed out")
+            logger.exception(MSFD_DATABASE_IS_TIMED_OUT)
             return []
 
         return final_rows
@@ -444,7 +448,7 @@ class A2024Art8GesDisplay(ItemDisplayForm):
             all_rows = q.all()
         except Exception:
             sess.rollback()
-            logger.exception("MSFD database is timed out")
+            logger.exception(MSFD_DATABASE_IS_TIMED_OUT)
             return []
 
         xlsdata = [
@@ -457,7 +461,7 @@ class A2024Art8GesDisplay(ItemDisplayForm):
 class A2024Art8MarineUnitID(MarineUnitIDSelectForm):
     mapper_class = sql2024.t_ART8_GES_OverallStatus
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         return A2024Art8GesDisplay(self, self.request)
 
     def default_marine_unit_id(self):
@@ -493,7 +497,7 @@ class A2024Art8MarineUnitID(MarineUnitIDSelectForm):
             res = [row[0] for row in q if row[0]]
         except Exception:
             sess.rollback()
-            logger.exception("MSFD database is timed out")
+            logger.exception(MSFD_DATABASE_IS_TIMED_OUT)
             return 0, []
 
         return len(res), sorted(res)
@@ -503,7 +507,7 @@ class A2024Art8Features(EmbeddedForm):
     fields = Fields(interfaces.IFeatures2024A8)
     fields['feature'].widgetFactory = CheckBoxFieldWidget
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         return A2024Art8MarineUnitID(self, self.request)
 
 
@@ -511,20 +515,20 @@ class A2024Art8GesComponents(EmbeddedForm):
     fields = Fields(interfaces.IGESComponents2024A8)
     fields['ges_component'].widgetFactory = CheckBoxFieldWidget
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         return A2024Art8Features(self, self.request)
 
 
 @register_form_a8_2024
 class A2024Article81ab(EmbeddedForm):
-    record_title = 'Article 8.1ab (GES assessments)'
-    title = 'Article 8.1ab (GES assessments)'
+    record_title = ARTICLE_8_1AB_GES_ASSESSMENTS
+    title = ARTICLE_8_1AB_GES_ASSESSMENTS
     mapper_class = sql2024.t_ART8_GES_OverallStatus
 
     fields = Fields(interfaces.ICountryCode2024A8)
     fields['member_states'].widgetFactory = CheckBoxFieldWidget
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         return A2024Art8GesComponents(self, self.request)
 
 
@@ -537,7 +541,7 @@ class StartArticle82024Form(EmbeddedForm):
     session_name = '2024'
     permission = 'zope2.View'
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         article = self.data['article']
 
         if article:

@@ -216,7 +216,7 @@ class A2018Article9(EmbeddedForm):
     fields = Fields(interfaces.ICountryCode2018Art9)
     fields['member_states'].widgetFactory = CheckBoxFieldWidget
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         return A2018GesComponentA9(self, self.request)
 
 
@@ -224,7 +224,7 @@ class A2018GesComponentA9(EmbeddedForm):
     fields = Fields(interfaces.IGESComponentsA9)
     fields['ges_component'].widgetFactory = CheckBoxFieldWidget
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         return A2018FeatureA9(self, self.request)
 
 
@@ -232,5 +232,5 @@ class A2018FeatureA9(EmbeddedForm):
     fields = Fields(interfaces.IFeaturesA9)
     fields['feature'].widgetFactory = CheckBoxFieldWidget
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         return Art9Display(self, self.request)
