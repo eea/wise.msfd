@@ -608,6 +608,7 @@ class ItemLabel(TemplateMixin):
         str(pathlib.Path(__file__).parent.resolve()), 'pt/label.pt'))
 
 
+@total_ordering
 class ItemList(TemplateMixin):
     """ Render a python list of ItemLabels as an HTML list
     """
@@ -637,26 +638,23 @@ class ItemList(TemplateMixin):
         # return "<ItemList of %s children>" % len(self.rows)
 
     def __eq__(self, other):
-        if len(self.rows) == len(other.rows):
-            for v1, v2 in zip(self.rows, other.rows):
-                if v1 != v2:
-                    return False
-
-        return True       # this is not really ok
-
-    def __lt__(self, other):
-        return len(self.rows) < len(other.rows)
-
-    def __cmp__(self, other):
+        if not isinstance(other, ItemList):
+            return NotImplemented
 
         if len(self.rows) != len(other.rows):
-            return -1
+            return False
 
         for v1, v2 in zip(self.rows, other.rows):
             if v1 != v2:
-                return -1
+                return False
 
-        return 0
+        return True
+
+    def __lt__(self, other):
+        if not isinstance(other, ItemList):
+            return NotImplemented
+
+        return len(self.rows) < len(other.rows)
 
     def __hash__(self):
         # this is needed to be able to set a list of marineunitids as group

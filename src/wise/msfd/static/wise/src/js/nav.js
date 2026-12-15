@@ -29,14 +29,14 @@
   function setupNavigation(data) {
     var countries = getChild(data, 'national-descriptors-assessments')['c'];
     var $parent = $('#compliance-nav');
-    makeSelect($parent, countries, 'Countries', function(){});
-    makeSelect($parent, countries[0].c, 'Regions', function(){});
-    makeSelect($parent, countries[0].c[0].c, 'Descriptors', function(){});
-    makeSelect($parent, countries[0].c[0].c[0].c, 'Articles', function(){});
+    makeSelect($parent, countries, 'Countries');
+    makeSelect($parent, countries[0].c, 'Regions');
+    makeSelect($parent, countries[0].c[0].c, 'Descriptors');
+    makeSelect($parent, countries[0].c[0].c[0].c, 'Articles');
     makeSelect($parent, [
       {t: '2012', u: ''},
       {t: '2018', u:''}
-    ], 'Version', function(){});
+    ], 'Version');
   }
 
   $(document).ready(function($){

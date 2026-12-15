@@ -97,7 +97,12 @@ class CriteriaAssessmentDefinition:
             el = get_element_by_id(root, eid)
             self.elements.append(ElementDefinition(el, root))
 
-        msid = node.xpath('uses-methodological-standard/@href')[0]
+        msids = node.xpath('uses-methodological-standard/@href')
+        if not msids:
+            raise ValueError(
+                'No uses-methodological-standard found for element: {}'.format(
+                    node.xpath('@id')))
+        msid = msids[0]
         mel = get_element_by_id(root, msid)
         self.methodological_standard = MetodologicalStandardDefinition(
             mel, root
@@ -180,10 +185,11 @@ class Descriptor(ItemLabel):
         if title.startswith('D1.'):
             # if D1.1, return "D1-B"
             bits = self.title.split(' ')
-            b2 = bits[1].strip()
-            major = b2[0].strip()
-            # title = u"D1&#8209;" + major[0].upper()     # non-breaking hyphen
-            title = u"D1-" + major.upper()  # non-breaking hyphen
+            if len(bits) > 1 and bits[1].strip():
+                major = bits[1].strip()[0].strip()
+                # title = u"D1&#8209;" + major[0].upper()
+                # non-breaking hyphen
+                title = u"D1-" + major.upper()  # non-breaking hyphen
 
         return {
             'title': title,
@@ -268,7 +274,8 @@ class Criterion(ItemLabel):
         self.alternatives = []  # Criterion2012 objects
 
         self._id = id
-        self.id = self.name = self._id or self.alternatives[0][0]
+        alt_id = self.alternatives[0][0] if self.alternatives else None
+        self.id = self.name = self._id or alt_id
         self._title = title
         self.descriptor = descriptor
 
@@ -317,8 +324,7 @@ class Criterion(ItemLabel):
 
             return alter[0][1]      # u"{} {}".format(id, title)
 
-        alter_ids = len(alter) == 0 and alter[0][0] \
-            or u', '.join(sorted(set([a[0] for a in alter])))
+        alter_ids = u', '.join(sorted(set([a[0] for a in alter])))
 
         # if self._main_id and self._main_id != self.id:
         #     return u"{} ({})".format(
