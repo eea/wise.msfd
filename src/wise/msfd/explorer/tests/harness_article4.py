@@ -211,8 +211,8 @@ def test_facets_travel_with_their_group():
     filters = data_provider().build_filters()
     groups = [facet['group'] for facet in filters]
 
-    assert all(group and group['key'] and group['label'] for group in groups), \
-        groups
+    assert all(
+        group and group['key'] and group['label'] for group in groups), groups
     assert [facet['name'] for facet in filters] == [
         'member_states', 'region_subregions', 'area', 'mru_id', 'mru_name',
         'legislation',

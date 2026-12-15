@@ -166,10 +166,12 @@ def seed():
          'JustificationNonUse': None, 'DeterminationDate': None},
         {'row_id': 2, 'CountryCode': 'DE', 'ReportingDate': None,
          'GEScomponent': 'D5C1', 'Feature': 'Nutrients',
-         'UpdateTypeGES': 'New determination', 'MarineReportingUnit': 'ANS-DE-2',
+         'UpdateTypeGES': 'New determination',
+         'MarineReportingUnit': 'ANS-DE-2',
          'GESDescription': 'Good status', 'JustificationDelay': 'delay',
          'JustificationNonUse': None, 'DeterminationDate': None},
-        {'row_id': 3, 'CountryCode': 'FR', 'ReportingDate': datetime(2018, 7, 6, 11, 2, 18),
+        {'row_id': 3, 'CountryCode': 'FR',
+         'ReportingDate': datetime(2018, 7, 6, 11, 2, 18),
          'GEScomponent': 'D1C1', 'Feature': 'Birds_all',
          'UpdateTypeGES': 'Modified from reported determination',
          'MarineReportingUnit': 'MWE-FR-1', 'GESDescription': 'Partial',
@@ -205,7 +207,8 @@ def seed():
          'JustificationNonUse': None, 'IdReportedInformation': 1},
     ])
     session.execute(art9_2018_determination.insert(), [
-        {'Id': 10, 'GESDescription': 'Good status', 'DeterminationDate': '2024',
+        {'Id': 10, 'GESDescription': 'Good status',
+         'DeterminationDate': '2024',
          'UpdateType': 'New determination', 'IdGESComponent': 1},
         {'Id': 11, 'GESDescription': 'Good status 2',
          'DeterminationDate': '2024', 'UpdateType': 'New determination',
@@ -274,7 +277,8 @@ def seed():
          'FeatureType': 'Pressures'},
         # an underscore in a feature code is a literal character, not a LIKE
         # wildcard
-        {'MSFD9_Descriptor': 12, 'FeaturesPressuresImpacts': 'BioDisturb_other',
+        {'MSFD9_Descriptor': 12,
+         'FeaturesPressuresImpacts': 'BioDisturb_other',
          'FeatureType': 'Pressures'},
     ])
     session.commit()
@@ -320,7 +324,7 @@ def test_registry():
     article9 = [
         p for p in providers
         if p['article'] == '9'
-        and p['articleSlug'] == 'determination-of-good-environmental-status'
+        if p['articleSlug'] == 'determination-of-good-environmental-status'
     ]
     assert {p['cycle'] for p in article9} == {'2012', '2018', '2024'}
 
@@ -555,15 +559,16 @@ def test_2018_packs_features_and_mrus():
     row = next(
         r for r in data['rows']
         if r['GESDescription']['raw'] == 'Good status'
-        and r['GESComponent']['raw'] == 'D5C1'
-        and r['CountryCode']['raw'] == 'FI'
+        if r['GESComponent']['raw'] == 'D5C1'
+        if r['CountryCode']['raw'] == 'FI'
     )
     assert row['Feature']['items'] == ['Contaminants', 'Nutrients (N, P)']
     assert row['MarineReportingUnit']['items'] == ['BAL-FI-1']
 
     # a determination with no marine unit still renders, with an empty cell
     det12 = next(
-        r for r in data['rows'] if r['GESDescription']['raw'] == 'Good status 3'
+        r for r in data['rows']
+        if r['GESDescription']['raw'] == 'Good status 3'
     )
     assert det12['MarineReportingUnit']['empty'] is True
     assert det12['Feature']['items'] and len(det12['Feature']['items']) == 1
@@ -777,7 +782,9 @@ def test_mru_labels_in_article9_cells():
 
     try:
         # multi valued cell (2018/2024): one label per bullet
-        row = P2018(selections={}, page=0, page_size=10).build_data()['rows'][0]
+        p2018_rows = P2018(
+            selections={}, page=0, page_size=10).build_data()['rows']
+        row = p2018_rows[0]
         assert row['MarineReportingUnit']['items'] == [
             'Northern Baltic Proper (BAL-FI-1)'
         ]
@@ -786,7 +793,7 @@ def test_mru_labels_in_article9_cells():
         packed = next(
             r for r in rows
             if r['MarineReportingUnit'].get('items')
-            and len(r['MarineReportingUnit']['items']) > 1
+            if len(r['MarineReportingUnit']['items']) > 1
         )
         assert packed['MarineReportingUnit']['items'] == [
             'German Bight (ANS-DE-1)', 'Dogger Bank (ANS-DE-2)'
@@ -795,7 +802,9 @@ def test_mru_labels_in_article9_cells():
         assert packed['MarineReportingUnit']['tooltip'] == 'ANS-DE-1; ANS-DE-2'
 
         # single valued cell (2012)
-        row = P2012(selections={}, page=0, page_size=10).build_data()['rows'][0]
+        p2012_rows = P2012(
+            selections={}, page=0, page_size=10).build_data()['rows']
+        row = p2012_rows[0]
         assert row['MarineUnitID']['text'] == 'German North Sea (DE_ANS)'
     finally:
         GES_LABELS.mrus = original

@@ -388,7 +388,8 @@ def test_status_labels_shorten_reported_values():
 
     # an unknown value is shown exactly as reported
     unmapped = cell('Something new')
-    assert BaseProvider.apply_column_labels(unmapped, status_column) is unmapped
+    assert BaseProvider.apply_column_labels(
+        unmapped, status_column) is unmapped
 
     # a column without a map is untouched
     plain = cell('Anything')

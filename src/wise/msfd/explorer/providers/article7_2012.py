@@ -4,7 +4,7 @@
 The authority or authorities a Member State designates for the implementation
 of the Directive are reported once, under the Continous reporting
 (``MS_CompetentAuthorities``). Unlike the other explorer articles there is no
-per-cycle data: the explorer exposes a single reporting period, 
+per-cycle data: the explorer exposes a single reporting period,
 "Continous reporting"
 exercise", which the frontend renders as a static sidebar entry instead of the
 reporting cycle dropdown.

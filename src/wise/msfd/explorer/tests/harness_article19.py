@@ -471,7 +471,7 @@ def test_2024_indicator_grain_and_packing():
     ind1 = next(
         r for r in rows
         if r['CountryCode']['raw'] == 'DE'
-        and r['IndicatorCode']['raw'] == 'IND1'
+        if r['IndicatorCode']['raw'] == 'IND1'
     )
     # the two filed datasets are concatenated, not one row each
     assert ind1['URL']['raw'] == 'http://ds1;http://ds2'
@@ -508,7 +508,7 @@ def test_2024_missing_dataset_and_feature_data():
     ind3 = next(
         r for r in rows
         if r['CountryCode']['raw'] == 'DE'
-        and r['IndicatorCode']['raw'] == 'IND3'
+        if r['IndicatorCode']['raw'] == 'IND3'
     )
     assert ind3['URL']['raw'] is None
     assert ind3['URL']['empty'] is True
@@ -523,7 +523,7 @@ def test_2024_missing_dataset_and_feature_data():
     ind4 = next(
         r for r in rows
         if r['CountryCode']['raw'] == 'SE'
-        and r['IndicatorCode']['raw'] == 'IND4'
+        if r['IndicatorCode']['raw'] == 'IND4'
     )
     assert ind4['URL']['raw'] == 'http://ds4'
     assert ind4['GEScomponent']['empty'] is True
