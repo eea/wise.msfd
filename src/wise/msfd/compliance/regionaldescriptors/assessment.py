@@ -155,46 +155,7 @@ class RegDescEditAssessmentDataForm(BaseRegComplianceView,
         # TODO: check for errors
 
         for question in self.questions:
-            # countries = self.get_available_countries()
-            elements = question.get_assessed_elements(self.descriptor_obj,
-                                                      muids=[])
-
-            values = []
-            score = None
-
-            if question.use_criteria == 'none':
-                field_name = '{}_{}'.format(self.article, question.id)
-                values.append(data.get(field_name, None))
-
-            for element in elements:
-                field_name = '{}_{}_{}'.format(
-                    self.article, question.id, element.id
-                )
-                values.append(data.get(field_name, None))
-
-            # score is updated if ALL of the fields have been answered
-
-            if values and None not in values:
-                score = question.calculate_score(
-                    self.descriptor, values, self.country_code)
-
-            name = '{}_{}_Score'.format(self.article, question.id)
-            last_upd = '{}_{}_Last_update'.format(self.article, question.id)
-            logger.info("Set score: %s - %s", name, score)
-            data[name] = score
-
-            last_values = last.get(name, [])
-            last_values = getattr(last_values, 'values', '')
-            score_values = getattr(score, 'values', '')
-
-            if last_values != score_values:
-                data[last_upd] = datetime_now
-
-            # check if _Summary text is changed, and update _Last_update field
-            summary = '{}_{}_Summary'.format(self.article, question.id)
-
-            if last.get(summary, '') != data.get(summary, ''):
-                data[last_upd] = datetime_now
+            self._update_question_score(question, data, last, datetime_now)
 
         last_upd = "{}_assess_summary_last_upd".format(
             self.article
@@ -204,15 +165,7 @@ class RegDescEditAssessmentDataForm(BaseRegComplianceView,
         if last.get(name, '') != data.get(name, ''):
             data[last_upd] = datetime_now
 
-        overall_score = 0
-
-        for k, v in data.items():
-            if not k.endswith('_Score'):
-                continue
-            else:
-                overall_score += getattr(v, 'weighted_score', 0)
-
-        data['OverallScore'] = overall_score
+        data['OverallScore'] = self._overall_score(data)
 
         try:
             data['assessor'] = user.get_current().getId()
@@ -229,6 +182,68 @@ class RegDescEditAssessmentDataForm(BaseRegComplianceView,
         self.request.response.setHeader('Content-Type', 'text/html')
 
         return self.request.response.redirect(url)
+
+    def _question_values(self, question, data):
+        """Return the answer values of a question"""
+
+        # countries = self.get_available_countries()
+        elements = question.get_assessed_elements(self.descriptor_obj,
+                                                  muids=[])
+        values = []
+
+        if question.use_criteria == 'none':
+            field_name = '{}_{}'.format(self.article, question.id)
+            values.append(data.get(field_name, None))
+
+        for element in elements:
+            field_name = '{}_{}_{}'.format(
+                self.article, question.id, element.id
+            )
+            values.append(data.get(field_name, None))
+
+        return values
+
+    def _update_question_score(self, question, data, last, datetime_now):
+        """Calculate and store the score of a question"""
+
+        values = self._question_values(question, data)
+        score = None
+
+        # score is updated if ALL of the fields have been answered
+        if values and None not in values:
+            score = question.calculate_score(
+                self.descriptor, values, self.country_code)
+
+        name = '{}_{}_Score'.format(self.article, question.id)
+        last_upd = '{}_{}_Last_update'.format(self.article, question.id)
+        logger.info("Set score: %s - %s", name, score)
+        data[name] = score
+
+        last_values = last.get(name, [])
+        last_values = getattr(last_values, 'values', '')
+        score_values = getattr(score, 'values', '')
+
+        if last_values != score_values:
+            data[last_upd] = datetime_now
+
+        # check if _Summary text is changed, and update _Last_update field
+        summary = '{}_{}_Summary'.format(self.article, question.id)
+
+        if last.get(summary, '') != data.get(summary, ''):
+            data[last_upd] = datetime_now
+
+    def _overall_score(self, data):
+        """Return the sum of the weighted scores of the assessment data"""
+
+        overall_score = 0
+
+        for k, v in data.items():
+            if not k.endswith('_Score'):
+                continue
+
+            overall_score += getattr(v, 'weighted_score', 0)
+
+        return overall_score
 
     def is_disabled(self, question):
         return False

@@ -623,54 +623,19 @@ class BulkAssign(Service):
         # import pdb; pdb.set_trace()
 
         if items and items[0] == 'All' and search:
-            filters = {
-                "portal_type": ["non_indigenous_species"],
-                "sort_on": "id",
-                "sort_order": "ascending"
-            }
-
-            # setup filters from request
-            for f in json.loads(parse_qs(search).get("query", [None])[0]):
-                filters[f['i']] = f['v']
-
-            catalog = get_tool("portal_catalog")
-            brains = catalog.unrestrictedSearchResults(
-                filters
-            )
-            items = [x.getObject().absolute_url_path() for x in brains]
+            items = self._catalog_search_items(search)
 
         if not items or not assignee:
             raise BadRequest("Missing items or assigned_to")
 
+        username = self._assignee_username(assignee)
         updated = []
 
-        try:
-            # the assignee format is "fullname (user.id)" and the
-            # fullname may itself contain parentheses (e.g. "Name (FI)"),
-            # so always take the LAST parenthesized group as the username
-            username = assignee.split(" (")[-1].replace(")", "")
-        except Exception:
-            username = assignee
-
         for path in items:
-            path = path.replace("/marine/", "/")
-            obj = api.content.get(path=path)
-            if not obj:
-                continue
-            setattr(obj, "nis_assigned_to", assignee)
+            url = self._assign_item(path, username, assignee)
 
-            local_roles = obj.__ac_local_roles__ or {}
-
-            for userid, roles in list(local_roles.items()):
-                if userid == username:
-                    continue
-
-                if "Editor" in roles:
-                    del obj.__ac_local_roles__[userid]
-
-            api.user.grant_roles(username=username, roles=["Editor"], obj=obj)
-            obj.reindexObject()
-            updated.append(obj.absolute_url())
+            if url:
+                updated.append(url)
 
         self._notify_user(username, updated)
         self._notify_eea_group(username, updated)
@@ -680,6 +645,62 @@ class BulkAssign(Service):
             "updated": updated,
             "assigned_to": assignee,
         }
+
+    def _catalog_search_items(self, search):
+        """Return the paths of the nis items matching a search parameter"""
+
+        filters = {
+            "portal_type": ["non_indigenous_species"],
+            "sort_on": "id",
+            "sort_order": "ascending"
+        }
+
+        # setup filters from request
+        for f in json.loads(parse_qs(search).get("query", [None])[0]):
+            filters[f['i']] = f['v']
+
+        catalog = get_tool("portal_catalog")
+        brains = catalog.unrestrictedSearchResults(
+            filters
+        )
+
+        return [x.getObject().absolute_url_path() for x in brains]
+
+    def _assignee_username(self, assignee):
+        """Extract the username from an assignee label.
+
+        The assignee format is "fullname (user.id)" and the fullname may
+        itself contain parentheses (e.g. "Name (FI)"), so always take the
+        LAST parenthesized group as the username.
+        """
+        try:
+            return assignee.split(" (")[-1].replace(")", "")
+        except Exception:
+            return assignee
+
+    def _assign_item(self, path, username, assignee):
+        """Assign a nis item to a user, return its url or None"""
+
+        path = path.replace("/marine/", "/")
+        obj = api.content.get(path=path)
+        if not obj:
+            return None
+
+        setattr(obj, "nis_assigned_to", assignee)
+
+        local_roles = obj.__ac_local_roles__ or {}
+
+        for userid, roles in list(local_roles.items()):
+            if userid == username:
+                continue
+
+            if "Editor" in roles:
+                del obj.__ac_local_roles__[userid]
+
+        api.user.grant_roles(username=username, roles=["Editor"], obj=obj)
+        obj.reindexObject()
+
+        return obj.absolute_url()
 
 
 @implementer(IDeserializeFromJson)
@@ -779,25 +800,7 @@ class CheckNISDuplicates(Service):
         data = json.loads(self.request.get("BODY", "{}"))
         search = data.get("search", "")
 
-        filters = {
-            "portal_type": ["non_indigenous_species"],
-        }
-
-        if search:
-            parsed = urlparse(search)
-            query_param = parse_qs(parsed.query).get("query", [None])[0]
-            if query_param:
-                try:
-                    for f in json.loads(query_param):
-                        if f.get('i') and f.get('v'):
-                            filters[f['i']] = f['v']
-                except (ValueError, TypeError):
-                    pass
-
-            search_text = parse_qs(parsed.query).get(
-                "SearchableText", [None])[0]
-            if search_text:
-                filters['SearchableText'] = search_text
+        filters = self._search_filters(search)
 
         catalog = getToolByName(self.context, 'portal_catalog')
         brains = catalog.unrestrictedSearchResults(**filters)
@@ -806,15 +809,7 @@ class CheckNISDuplicates(Service):
         path_to_obj = {}
         for brain in brains:
             obj = brain._unrestrictedGetObject()
-            key = (
-                getattr(obj, 'nis_species_name_original', None) or '',
-                getattr(obj, 'nis_species_name_accepted', None) or '',
-                getattr(obj, 'nis_scientificname_accepted', None) or '',
-                getattr(obj, 'nis_region', None) or '',
-                getattr(obj, 'nis_subregion', None) or '',
-                self._country_value(obj),
-                getattr(obj, 'nis_year', None) or '',
-            )
+            key = self._duplicate_key(obj)
             path = obj.absolute_url_path()
             groups.setdefault(key, []).append(path)
             path_to_obj[path] = obj
@@ -824,43 +819,94 @@ class CheckNISDuplicates(Service):
         duplicate_ids = []
         duplicate_groups = []
         for key, paths in groups.items():
-            if len(paths) > 1:
-                duplicate_ids.extend(paths)
-                ser_items = []
-                for path in paths:
-                    obj = path_to_obj[path]
-                    review_state = workflow_tool.getInfoFor(
-                        obj, 'review_state', ''
-                    )
-                    ser_items.append({
-                        '@id': path,
-                        'review_state': review_state or '',
-                        'nis_species_name_original': key[0],
-                        'nis_species_name_accepted': key[1],
-                        'nis_scientificname_accepted': key[2],
-                        'nis_region': key[3],
-                        'nis_subregion': key[4],
-                        'nis_country': key[5],
-                        'nis_status':
-                            getattr(obj, 'nis_status', '') or '',
-                        'nis_group':
-                            getattr(obj, 'nis_group', '') or '',
-                        'nis_year': key[6],
-                        'nis_assigned_to':
-                            getattr(obj, 'nis_assigned_to', '') or '',
-                    })
-                duplicate_groups.append({
-                    'species_name_original': key[0],
-                    'species_name_accepted': key[1],
-                    'scientificname_accepted': key[2],
-                    'region': key[3],
-                    'subregion': key[4],
-                    'country': key[5],
-                    'year': key[6],
-                    'items': ser_items,
-                })
+            if len(paths) <= 1:
+                continue
+
+            duplicate_ids.extend(paths)
+            duplicate_groups.append(
+                self._duplicate_group(key, paths, path_to_obj, workflow_tool))
 
         return {
             'duplicate_ids': duplicate_ids,
             'groups': duplicate_groups,
+        }
+
+    def _search_filters(self, search):
+        """Return the catalog query filters for a search parameter"""
+
+        filters = {
+            "portal_type": ["non_indigenous_species"],
+        }
+
+        if not search:
+            return filters
+
+        parsed = urlparse(search)
+        query_param = parse_qs(parsed.query).get("query", [None])[0]
+        if query_param:
+            try:
+                for f in json.loads(query_param):
+                    if f.get('i') and f.get('v'):
+                        filters[f['i']] = f['v']
+            except (ValueError, TypeError):
+                pass
+
+        search_text = parse_qs(parsed.query).get(
+            "SearchableText", [None])[0]
+        if search_text:
+            filters['SearchableText'] = search_text
+
+        return filters
+
+    def _duplicate_key(self, obj):
+        """Return the grouping key of a nis item"""
+
+        return (
+            getattr(obj, 'nis_species_name_original', None) or '',
+            getattr(obj, 'nis_species_name_accepted', None) or '',
+            getattr(obj, 'nis_scientificname_accepted', None) or '',
+            getattr(obj, 'nis_region', None) or '',
+            getattr(obj, 'nis_subregion', None) or '',
+            self._country_value(obj),
+            getattr(obj, 'nis_year', None) or '',
+        )
+
+    def _duplicate_item_info(self, obj, key, path, workflow_tool):
+        """Return the serialized info of one duplicated nis item"""
+
+        review_state = workflow_tool.getInfoFor(obj, 'review_state', '')
+
+        return {
+            '@id': path,
+            'review_state': review_state or '',
+            'nis_species_name_original': key[0],
+            'nis_species_name_accepted': key[1],
+            'nis_scientificname_accepted': key[2],
+            'nis_region': key[3],
+            'nis_subregion': key[4],
+            'nis_country': key[5],
+            'nis_status': getattr(obj, 'nis_status', '') or '',
+            'nis_group': getattr(obj, 'nis_group', '') or '',
+            'nis_year': key[6],
+            'nis_assigned_to': getattr(obj, 'nis_assigned_to', '') or '',
+        }
+
+    def _duplicate_group(self, key, paths, path_to_obj, workflow_tool):
+        """Return the serialized description of a group of duplicates"""
+
+        ser_items = [
+            self._duplicate_item_info(
+                path_to_obj[path], key, path, workflow_tool)
+            for path in paths
+        ]
+
+        return {
+            'species_name_original': key[0],
+            'species_name_accepted': key[1],
+            'scientificname_accepted': key[2],
+            'region': key[3],
+            'subregion': key[4],
+            'country': key[5],
+            'year': key[6],
+            'items': ser_items,
         }

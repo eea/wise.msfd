@@ -105,6 +105,78 @@ def delete_request_reference(external_reference):
         del storage[external_reference]
 
 
+def _parse_translation_response(resp):
+    """Return the translation request id from a service response"""
+
+    if resp.status_code == 401:
+        logger.error(
+            'Translation request unauthorized (401) - check ETRANS_APP / '
+            'ETRANS_PASS')
+        return None
+
+    if resp.status_code != 200:
+        logger.error(
+            'Translation request failed with status %s: %r',
+            resp.status_code, resp.content)
+        return None
+
+    try:
+        payload = resp.json()
+    except ValueError:
+        logger.error('Could not parse JSON response: %r', resp.content)
+        return None
+
+    request_id = payload.get('requestId')
+
+    if request_id is None and payload.get('errorCode') is not None:
+        logger.error(
+            'Translation request error %s: %s',
+            payload.get('errorCode'), payload.get('errorMessage'))
+        return None
+
+    return request_id
+
+
+def _translation_payload(external_reference, text, country_code,
+                         target_languages, dest):
+    """Build the request body sent to the translation service"""
+
+    return {
+        'callerInformation': {
+            'externalReference': external_reference,
+            'username': TRANS_USERNAME,
+        },
+        'textToTranslate': text,
+        'sourceLanguage': country_code,
+        'targetLanguages': target_languages,
+        'domain': DOMAIN,
+        'notifications': {
+            'success': {'http': dest},
+            'failure': {'http': dest},
+        },
+        'deliveries': {
+            'http': dest,
+        },
+    }
+
+
+def _translation_credentials():
+    """Return the translate key, or None if the service is not configured"""
+
+    translate_key = os.environ.get("TRANSLATE_KEY", None)
+
+    if not translate_key:
+        logger.error("Please set the TRANSLATE_KEY environment variable!!")
+        return None
+
+    if not TRANS_APP or not TRANS_PASS:
+        logger.error(
+            "Please set the ETRANS_APP and ETRANS_PASS environment variables!")
+        return None
+
+    return translate_key
+
+
 def retrieve_translation(country_code, text, target_languages=None, force=False):
     """Send a call to the automatic (v2) translation service.
 
@@ -152,15 +224,9 @@ def retrieve_translation(country_code, text, target_languages=None, force=False)
         target_languages,
     )
 
-    translate_key = os.environ.get("TRANSLATE_KEY", None)
+    translate_key = _translation_credentials()
 
     if not translate_key:
-        logger.error("Please set the TRANSLATE_KEY environment variable!!")
-        return
-
-    if not TRANS_APP or not TRANS_PASS:
-        logger.error(
-            "Please set the ETRANS_APP and ETRANS_PASS environment variables!")
         return
 
     # v2 caps textToTranslate at 5000 characters. Chunking is intentionally
@@ -187,23 +253,8 @@ def retrieve_translation(country_code, text, target_languages=None, force=False)
         target_languages,
     )
 
-    data = {
-        'callerInformation': {
-            'externalReference': external_reference,
-            'username': TRANS_USERNAME,
-        },
-        'textToTranslate': text,
-        'sourceLanguage': country_code,
-        'targetLanguages': target_languages,
-        'domain': DOMAIN,
-        'notifications': {
-            'success': {'http': dest},
-            'failure': {'http': dest},
-        },
-        'deliveries': {
-            'http': dest,
-        },
-    }
+    data = _translation_payload(external_reference, text, country_code,
+                                target_languages, dest)
 
     resp = requests.post(
         SERVICE_URL,
@@ -215,30 +266,9 @@ def retrieve_translation(country_code, text, target_languages=None, force=False)
         data=json.dumps(data)
     )
 
-    if resp.status_code == 401:
-        logger.error(
-            'Translation request unauthorized (401) - check ETRANS_APP / '
-            'ETRANS_PASS')
-        return {}
+    request_id = _parse_translation_response(resp)
 
-    if resp.status_code != 200:
-        logger.error(
-            'Translation request failed with status %s: %r',
-            resp.status_code, resp.content)
-        return {}
-
-    try:
-        payload = resp.json()
-    except ValueError:
-        logger.error('Could not parse JSON response: %r', resp.content)
-        return {}
-
-    request_id = payload.get('requestId')
-
-    if request_id is None and payload.get('errorCode') is not None:
-        logger.error(
-            'Translation request error %s: %s',
-            payload.get('errorCode'), payload.get('errorMessage'))
+    if request_id is None:
         return {}
 
     logger.info('Translation request accepted, requestId=%s', request_id)

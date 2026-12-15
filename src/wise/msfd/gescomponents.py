@@ -368,8 +368,9 @@ class Criterion(ItemLabel):
                 [d.lower() for d in self._primary_for_descriptors]
 
 
-def parse_ges_extended_format():
-    """parse_ges_extended_format"""
+def _read_ges_terms_rows():
+    """Read the ges terms csv file, skipping the header"""
+
     csv_f = resource_filename('wise.msfd',
                               'data/ges_terms.csv')
 
@@ -377,28 +378,52 @@ def parse_ges_extended_format():
         csv_file = csv.reader(csvfile, delimiter='\t')
         rows = list(csv_file)
 
-    rows = rows[1:]     # skip header
+    return rows[1:]     # skip header
 
+
+def _ges_terms_bits(row):
+    """Return the (descriptor, criterion, alternative) cells of a row"""
+
+    bits = [b.strip() for b in row]
+
+    if len(bits) == 1:      # allow for editing with vim
+        bits.extend(['', ''])
+
+    if len(bits) == 2:
+        bits.append('')
+
+    return bits
+
+
+def _add_criterion(descriptors, criterions, descriptor, b1, b2):
+    """Register a criterion on its descriptor and return it"""
+
+    if b1 in criterions:
+        criterion = criterions[b1]
+    else:
+        criterion = Criterion(id=b1, title=b2, descriptor=descriptor.id)
+
+        criterions[criterion.id] = criterion
+
+    descriptors[descriptor.id].criterions.add(criterion)
+
+    return criterion
+
+
+def parse_ges_extended_format():
+    """parse_ges_extended_format"""
     descriptors = {}
     criterions = {}
     descriptor = None
 
-    for row in rows:
+    for row in _read_ges_terms_rows():
         if not row:
             continue
 
         if not row[0].strip():
             continue
 
-        bits = [b.strip() for b in row]
-
-        if len(bits) == 1:      # allow for editing with vim
-            bits.extend(['', ''])
-
-        if len(bits) == 2:
-            bits.append('')
-
-        b1, b2, b3 = bits
+        b1, b2, b3 = _ges_terms_bits(row)
 
         if b1.startswith('D') and ('C' not in b1):
             # it's a descriptor label
@@ -407,14 +432,7 @@ def parse_ges_extended_format():
 
             continue
 
-        if b1 in criterions:
-            criterion = criterions[b1]
-            descriptors[descriptor.id].criterions.add(criterion)
-        else:
-            criterion = Criterion(id=b1, title=b2, descriptor=descriptor.id)
-
-            criterions[criterion.id] = criterion
-            descriptors[descriptor.id].criterions.add(criterion)
+        criterion = _add_criterion(descriptors, criterions, descriptor, b1, b2)
 
         if b3 and (not criterion.has_alternative(b3)):
             crit = Criterion2012(*b3.split(' ', 1))

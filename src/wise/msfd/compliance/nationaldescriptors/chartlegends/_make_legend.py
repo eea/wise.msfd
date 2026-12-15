@@ -11,6 +11,9 @@ from __future__ import absolute_import
 
 from PIL import Image, ImageDraw, ImageFont
 
+NOT_CLEAR = 'Not clear'
+NOT_RELEVANT = 'Not relevant'
+
 # score -> color hex (matches QUESTION_SCORE_COLORS, export.py)
 COLORS = {
     '1':      '#00b400',  # green
@@ -30,22 +33,22 @@ LEGENDS = {
                   '(with adequate justification) - applicable for D5C5 only'),
         ('1',     'Primary criterion not used (with adequate justification)'),
         ('0',     'Primary criterion not used (with inadequate justification)'),
-        ('0.250', 'Not clear'),
-        ('/',     'Not relevant'),
+        ('0.250', NOT_CLEAR),
+        ('/',     NOT_RELEVANT),
     ],
     'A09Q2': [
         ('1',     'Secondary criterion used with 2017 code'),
         ('0',     'Secondary criterion not used'),
-        ('0.250', 'Not clear'),
-        ('/',     'Not relevant'),
+        ('0.250', NOT_CLEAR),
+        ('/',     NOT_RELEVANT),
     ],
     'A09Q3': [
         ('1',     'Adequate qualitative aspects specified for this criterion'),
         ('0.5',   'Partially adequate qualitative aspects '
                   'specified for this criterion'),
         ('0',     'Qualitative aspects not specified for this criterion'),
-        ('0.250', 'Not clear'),
-        ('/',     'Not relevant'),
+        ('0.250', NOT_CLEAR),
+        ('/',     NOT_RELEVANT),
     ],
     'A09Q7': [
         ('1',     'Good level of ambition for all elements and features'),
@@ -54,8 +57,8 @@ LEGENDS = {
         ('0.25',  'Poor level of ambition for all elements and features'),
         ('0',     'Level of ambition not defined (GES extent threshold not '
                   'defined) for all elements and features'),
-        ('0.250', 'Not clear'),
-        ('/',     'Not relevant'),
+        ('0.250', NOT_CLEAR),
+        ('/',     NOT_RELEVANT),
     ],
     'A08Q1': [
         ('1',     '76-100% of criteria elements are reported'),
@@ -63,8 +66,8 @@ LEGENDS = {
         ('0.5',   '26-50% of criteria elements are reported'),
         ('0.25',  '1-25% of criteria elements are reported'),
         ('0',     'No criteria elements reported'),
-        ('0.250', 'Not clear'),
-        ('/',     'Not relevant'),
+        ('0.250', NOT_CLEAR),
+        ('/',     NOT_RELEVANT),
     ],
     'A08Q2': [
         ('1',     '76-100% of parameters, criteria and elements reported '
@@ -77,7 +80,7 @@ LEGENDS = {
                   'status assessments / not clear'),
         ('0',     'No parameters, criteria and elements reported with status '
                   'assessments'),
-        ('/',     'Not relevant'),
+        ('/',     NOT_RELEVANT),
     ],
     'A08Q3': [
         ('1',     'Adequate evidence (parameter)'),
@@ -96,7 +99,7 @@ LEGENDS = {
         ('0.5',   'Partially adequate explanation'),
         ('0.25',  'Limited/unclear explanation'),
         ('0',     'No explanation'),
-        ('/',     'Not relevant'),
+        ('/',     NOT_RELEVANT),
     ],
     'A08Q5': [
         ('1',     'Extent of pressure is reported for this criterion'),
@@ -108,7 +111,7 @@ LEGENDS = {
         ('0',     'Extent of pressure is not reported for this criterion'),
         ('0',     'Extent of impact is not reported for this criterion'),
         ('0',     'Extent of good state is not reported for this criterion'),
-        ('/',     'Not relevant'),
+        ('/',     NOT_RELEVANT),
     ],
     'A08Q6': [
         ('1',     'Status for this criterion assessed against the latest '
@@ -116,8 +119,8 @@ LEGENDS = {
         ('0.5',   'Status for this criterion partially assessed against the '
                   'latest GES determination'),
         ('0',     'Status not assessed against the latest GES determination'),
-        ('0.250', 'Not clear'),
-        ('/',     'Not relevant'),
+        ('0.250', NOT_CLEAR),
+        ('/',     NOT_RELEVANT),
     ],
 }
 

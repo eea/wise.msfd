@@ -36,22 +36,10 @@ class RegDescA92018Row(BaseRegDescRow):
     year = '2018'
 
     @multilinerow
-    def get_feature_row(self):
-        all_features_reported = self.get_unique_values("Features")
-        themes_fromdb = FEATURES_DB_2018
+    def _features_by_theme(self, all_features, themes_fromdb):
+        """Group the features by their subject and theme"""
 
-        rows = []
-        all_features = []
         all_themes = defaultdict(list)
-
-        for feat in all_features_reported:
-            all_features.extend(feat.split(','))
-        all_features = sorted(set(all_features))
-
-        ok_features = all_features
-
-        if self.descriptor.startswith('D1') and '.' in self.descriptor:
-            ok_features = set([f.name for f in get_features(self.descriptor)])
 
         for feature in all_features:
             if feature not in themes_fromdb:
@@ -63,19 +51,66 @@ class RegDescA92018Row(BaseRegDescRow):
                 themes_fromdb[feature].subject, themes_fromdb[feature].theme)
             all_themes[subject_and_theme].append(feature)
 
+        return all_themes
+
+    def _sorted_themes(self, all_themes):
+        """Sort the theme groups first by theme, then by subject"""
+
         # First sort by THEME
-        all_themes = sorted(
+        items = sorted(
             list(all_themes.items()),
             key=lambda t: fixedorder_sortkey(t[0].split(': ')[1],
                                              THEMES_2018_ORDER)
         )
 
         # Second sort by SUBJECT
-        all_themes = sorted(
-            all_themes,
+        return sorted(
+            items,
             key=lambda t: fixedorder_sortkey(t[0].split(': ')[0],
                                              SUBJECT_2018_ORDER)
         )
+
+    def _country_feature_values(self, country_code, feature):
+        """Return the ges component counts of a country feature"""
+
+        data = [
+            row.GESComponent
+
+            for row in self.db_data
+
+            if row.CountryCode == country_code
+            and row.Features
+               and feature in row.Features.split(',')
+        ]
+
+        count_gescomps = Counter(data)
+
+        if count_gescomps:
+            return [
+                u'{} ({})'.format(k, v)
+                for k, v in count_gescomps.items()
+            ]
+
+        return []
+
+    def get_feature_row(self):
+        all_features_reported = self.get_unique_values("Features")
+        themes_fromdb = FEATURES_DB_2018
+
+        rows = []
+        all_features = []
+
+        for feat in all_features_reported:
+            all_features.extend(feat.split(','))
+        all_features = sorted(set(all_features))
+
+        ok_features = all_features
+
+        if self.descriptor.startswith('D1') and '.' in self.descriptor:
+            ok_features = set([f.name for f in get_features(self.descriptor)])
+
+        all_themes = self._sorted_themes(
+            self._features_by_theme(all_features, themes_fromdb))
 
         for subject_and_theme, feats in all_themes:
             for feature in feats:
@@ -86,26 +121,8 @@ class RegDescA92018Row(BaseRegDescRow):
                 feature_label = self.get_label_for_value(feature)
 
                 for country_code, country_name in self.countries:
-                    value = []
-                    data = [
-                        row.GESComponent
-
-                        for row in self.db_data
-
-                        if row.CountryCode == country_code
-                        and row.Features
-                           and feature in row.Features.split(',')
-                    ]
-
-                    count_gescomps = Counter(data)
-
-                    if count_gescomps:
-                        value = [
-                            u'{} ({})'.format(k, v)
-                            for k, v in count_gescomps.items()
-                        ]
-
-                    values.append(simple_itemlist(value))
+                    values.append(simple_itemlist(
+                        self._country_feature_values(country_code, feature)))
 
                 rows.append((subject_and_theme, feature_label, values))
 

@@ -322,79 +322,84 @@ class A2018Art81abDisplay(ItemDisplayForm):
         for row in element_status:
             _es = OrderedDict()
             _es.update(row)
-
-            id_elem_status = row['Id']
-            s = sql2018.ART8GESCriteriaStatu
-
-            criteria_status_orig = db.get_all_columns_from_mapper(
-                s,
-                'Id',
-                or_(s.IdOverallStatus == id_overall,
-                    s.IdElementStatus == id_elem_status)
-            )
-
-            criteria_statuses = db_objects_to_dict(criteria_status_orig,
-                                                   excluded_columns)
-            _es['_criteria_statuses'] = []
-
-            if not criteria_statuses:
-                final_rows.append(_es.copy())
-                continue
-
-            for criteria_status in criteria_statuses:
-                _cs = OrderedDict()
-                _cs.update(criteria_status)
-                _es['_criteria_statuses'].append(_cs)
-                id_criteria_status = criteria_status['Id']
-
-                s = sql2018.ART8GESCriteriaValue
-                criteria_value_orig = db.get_all_columns_from_mapper(
-                    s,
-                    'Id',
-                    s.IdCriteriaStatus == id_criteria_status
-                )
-                criteria_values = db_objects_to_dict(criteria_value_orig,
-                                                     excluded_columns)
-
-                _cs['_criteria_values'] = []
-                if not criteria_values:
-                    # final_rows.append(_row.copy())
-                    continue
-
-                for criteria_value in criteria_values:
-                    _cv = OrderedDict()
-                    _cv.update(criteria_value)
-                    _cs['_criteria_values'].append(_cv)
-                    id_criteria_value = criteria_value['Id']
-
-                    s = sql2018.ART8GESCriteriaValuesIndicator
-                    criteria_value_ind = db.get_unique_from_mapper(
-                        s,
-                        'IndicatorCode',
-                        s.IdCriteriaValues == id_criteria_value
-                    )
-
-                    if not criteria_value_ind:
-                        _cv.update(
-                            {'Related Indicator(s)': ''}
-                        )
-                        continue
-
-                    values = [
-                        ItemLabel(v, self.print_value(v))
-                        for v in criteria_value_ind
-                    ]
-
-                    _cv.update(
-                        {'Related Indicator(s)': ItemList(values)}
-                    )
-
+            _es['_criteria_statuses'] = self._criteria_statuses(
+                id_overall, row['Id'], excluded_columns)
             final_rows.append(_es.copy())
 
         _sorted_rows = sorted(final_rows, key=lambda d: d['Element'])
         # extra_final = _sorted_rows and change_orientation(_sorted_rows) or []
 
         return _sorted_rows
+
+    def _criteria_statuses(self, id_overall, id_elem_status,
+                           excluded_columns):
+        """Return the criteria statuses of an element status row"""
+        s = sql2018.ART8GESCriteriaStatu
+
+        criteria_status_orig = db.get_all_columns_from_mapper(
+            s,
+            'Id',
+            or_(s.IdOverallStatus == id_overall,
+                s.IdElementStatus == id_elem_status)
+        )
+        criteria_statuses = db_objects_to_dict(criteria_status_orig,
+                                               excluded_columns)
+        res = []
+
+        for criteria_status in criteria_statuses:
+            _cs = OrderedDict()
+            _cs.update(criteria_status)
+            _cs['_criteria_values'] = self._criteria_values(
+                criteria_status['Id'], excluded_columns)
+            res.append(_cs)
+
+        return res
+
+    def _criteria_values(self, id_criteria_status, excluded_columns):
+        """Return the criteria values of a criteria status row"""
+        s = sql2018.ART8GESCriteriaValue
+
+        criteria_value_orig = db.get_all_columns_from_mapper(
+            s,
+            'Id',
+            s.IdCriteriaStatus == id_criteria_status
+        )
+        criteria_values = db_objects_to_dict(criteria_value_orig,
+                                             excluded_columns)
+        res = []
+
+        for criteria_value in criteria_values:
+            _cv = OrderedDict()
+            _cv.update(criteria_value)
+            self._add_related_indicators(_cv)
+            res.append(_cv)
+
+        return res
+
+    def _add_related_indicators(self, _cv):
+        """Add the 'Related Indicator(s)' entry to a criteria value row"""
+        s = sql2018.ART8GESCriteriaValuesIndicator
+
+        criteria_value_ind = db.get_unique_from_mapper(
+            s,
+            'IndicatorCode',
+            s.IdCriteriaValues == _cv['Id']
+        )
+
+        if not criteria_value_ind:
+            _cv.update(
+                {'Related Indicator(s)': ''}
+            )
+            return
+
+        values = [
+            ItemLabel(v, self.print_value(v))
+            for v in criteria_value_ind
+        ]
+
+        _cv.update(
+            {'Related Indicator(s)': ItemList(values)}
+        )
 
     def extras(self):
         html = self.extra_data_template(extra_data=self.get_extra_data())

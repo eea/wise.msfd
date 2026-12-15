@@ -95,25 +95,124 @@ class NationalAssessmentMixin:
 
         return obj.saved_assessment_data.last()
 
+    def _country_subregions(self, country_code, subregions):
+        """Return the single-subregion codes of a country"""
+
+        return [
+            r.code
+
+            for r in REGIONAL_DESCRIPTORS_REGIONS
+
+            if len(r.subregions) == 1
+               and country_code in r.countries
+               and r.code in subregions
+        ]
+
+    def _conclusion_and_summary(self, assess_data, article, q_id, subregion):
+        """Return the (conclusion, conclusion_raw, summary, summary_raw)"""
+
+        score = assess_data.get('{}_{}_Score'.format(article, q_id))
+        summary = assess_data.get('{}_{}_Summary'.format(article, q_id))
+        summary_raw = summary or "-"
+        summary = u"<b>{}:</b> {}".format(subregion, summary_raw)
+
+        conclusion_raw = score and score.conclusion or "-"
+        conclusion = SPAN_CLASS_EMPTY_COLORBOX_AS_VALUE.format(
+            self._conclusion_color(score), subregion, conclusion_raw)
+
+        return conclusion, conclusion_raw, summary, summary_raw
+
+    def _assessed_elements(self, question):
+        """Return a map of criterion id to assessed elements"""
+
+        muids = []
+
+        elements = {
+            x.id: []
+            for x in question.get_assessed_elements(self.descriptor_obj,
+                                                    muids=muids)
+        }
+
+        if not elements:
+            elements['All criteria'] = []
+
+        return elements
+
+    def _subregion_criteria(self, question, article, q_id, subregion,
+                            assess_data, country_crits, country_crits_raw):
+        """Collect the criteria answers of one country subregion"""
+
+        conclusion, conclusion_raw, summary, summary_raw = \
+            self._conclusion_and_summary(
+                assess_data, article, q_id, subregion)
+
+        for crit_id in country_crits.keys():
+            option_txt = '-'
+            option_score = 0
+
+            if question.use_criteria == 'none':
+                option = assess_data.get('{}_{}'.format(article, q_id))
+            else:
+                option = assess_data.get(
+                    '{}_{}_{}'.format(article, q_id, crit_id))
+
+            if option is not None:
+                option_txt = question.answers[option]
+                option_score = question.scores[option]
+
+            _val = SPAN_CLASS_EMPTY_COLORBOX_AS_VALUE.format(
+                self._answer_color(option_score),
+                subregion,
+                option_txt
+            )
+            _val_raw = u"{}: {}".format(subregion, option_txt)
+
+            country_crits[crit_id].append(_val)
+            country_crits_raw[crit_id].append(_val_raw)
+
+        return conclusion, conclusion_raw, summary, summary_raw
+
+    def _extend_criteria_values(self, criteria_values, criteria_values_raw,
+                                country_crits, country_crits_raw):
+        """Append the criteria values of a country to the table values"""
+
+        for crit_id in criteria_values.keys():
+            criteria_values[crit_id].append(
+                ItemList(country_crits[crit_id])
+            )
+            criteria_values_raw[crit_id].append(
+                ItemList(country_crits_raw[crit_id])
+            )
+
+    def _question_rows(self, question, criteria_values, criteria_values_raw,
+                       conclusion_values, summary_values,
+                       conclusion_values_raw, summary_values_raw):
+        """Return the (rows, rows_raw) of one question"""
+
+        q_def = question.definition
+        rows = []
+        rows_raw = []
+
+        for crit_id, crit_values in criteria_values.items():
+            rows.append((crit_id, crit_values))
+
+        for crit_id, crit_values in criteria_values_raw.items():
+            rows_raw.append(tuple([q_def, crit_id] + crit_values))
+
+        rows = sorted(rows, key=lambda i: i[0])
+        rows_raw = sorted(rows_raw, key=lambda i: i[1])
+
+        rows.append((u'Conclusion', conclusion_values))
+        rows.append((u'Summary', summary_values))
+        rows_raw.append(tuple([q_def, u'Conclusion'] + conclusion_values_raw))
+        rows_raw.append(tuple([q_def, u'Summary'] + summary_values_raw))
+
+        return rows, rows_raw
+
     def get_adequacy_assessment_data(self):
         if self.article in ['Art10']:
             return self.get_adequacy_assessment_data_art10()
 
-        def get_assessed_elements(self, question):
-            muids = []
-
-            elements = {
-                x.id: []
-                for x in question.get_assessed_elements(self.descriptor_obj,
-                                                        muids=muids)
-            }
-
-            if not elements:
-                elements['All criteria'] = []
-
-            return elements
-
-        answer_tpl = SPAN_CLASS_EMPTY_COLORBOX_AS_VALUE
         Field = namedtuple('Field', ['name', 'title'])
 
         countries = self.available_countries
@@ -142,7 +241,7 @@ class NationalAssessmentMixin:
 
             rows = []
             rows_raw = []
-            criteria_values = get_assessed_elements(self, question)
+            criteria_values = self._assessed_elements(question)
             criteria_values_raw = defaultdict(list)
             conclusion_values = []
             summary_values = []
@@ -154,35 +253,20 @@ class NationalAssessmentMixin:
                 country_concl_raw = []
                 country_sums = []
                 country_sums_raw = []
-                country_crits = get_assessed_elements(self, question)
+                country_crits = self._assessed_elements(question)
                 country_crits_raw = defaultdict(list)
-                country_regions = [
-                    r.code
-
-                    for r in REGIONAL_DESCRIPTORS_REGIONS
-
-                    if len(r.subregions) == 1
-                       and country_code in r.countries
-                       and r.code in subregions
-                ]
+                country_regions = self._country_subregions(
+                    country_code, subregions)
 
                 for subregion in country_regions:
                     assess_data = self.get_nat_desc_assessment_data(
                         country_code, subregion, descriptor, article
                     )
 
-                    score = assess_data.get('{}_{}_Score'.format(article,
-                                                                 q_id))
-                    summary = assess_data.get('{}_{}_Summary'.format(article,
-                                                                     q_id))
-                    summary_raw = summary or "-"
-                    summary = u"<b>{}:</b> {}".format(subregion, summary_raw)
-
-                    conclusion_raw = score and score.conclusion or "-"
-                    conclusion = \
-                        SPAN_CLASS_EMPTY_COLORBOX_AS_VALUE \
-                        .format(self._conclusion_color(score), subregion,
-                                conclusion_raw)
+                    conclusion, conclusion_raw, summary, summary_raw = \
+                        self._subregion_criteria(
+                            question, article, q_id, subregion, assess_data,
+                            country_crits, country_crits_raw)
 
                     country_concl.append(conclusion)
                     country_concl_raw.append(u"{}: {}".format(subregion,
@@ -191,101 +275,89 @@ class NationalAssessmentMixin:
                     country_sums_raw.append(u"{}: {}".format(subregion,
                                                              summary_raw))
 
-                    for crit_id in country_crits.keys():
-                        option_txt = '-'
-                        option_score = 0
-                        if question.use_criteria == 'none':
-                            option = assess_data.get('{}_{}'.format(
-                                article, q_id)
-                            )
-                        else:
-                            option = assess_data.get('{}_{}_{}'.format(
-                                article, q_id, crit_id)
-                            )
-                        if option is not None:
-                            option_txt = question.answers[option]
-                            option_score = question.scores[option]
-                        _val = answer_tpl.format(
-                            self._answer_color(option_score),
-                            subregion,
-                            option_txt
-                        )
-                        _val_raw = u"{}: {}".format(subregion, option_txt)
-
-                        country_crits[crit_id].append(_val)
-                        country_crits_raw[crit_id].append(_val_raw)
-
-                for crit_id in criteria_values.keys():
-                    criteria_values[crit_id].append(
-                        ItemList(country_crits[crit_id])
-                    )
-                    criteria_values_raw[crit_id].append(
-                        ItemList(country_crits_raw[crit_id])
-                    )
+                self._extend_criteria_values(
+                    criteria_values, criteria_values_raw,
+                    country_crits, country_crits_raw)
 
                 conclusion_values.append(ItemList(country_concl))
                 summary_values.append(ItemList(country_sums))
                 conclusion_values_raw.append(ItemList(country_concl_raw))
                 summary_values_raw.append(ItemList(country_sums_raw))
 
-            for crit_id, crit_values in criteria_values.items():
-                rows.append((crit_id, crit_values))
-
-            for crit_id, crit_values in criteria_values_raw.items():
-                rows_raw.append(tuple([q_def, crit_id] + crit_values))
-
-            rows = sorted(rows, key=lambda i: i[0])
-            rows_raw = sorted(rows_raw, key=lambda i: i[1])
-
-            rows.append((u'Conclusion', conclusion_values))
-            rows.append((u'Summary', summary_values))
-            rows_raw.append(tuple([q_def, u'Conclusion']
-                                  + conclusion_values_raw))
-            rows_raw.append(tuple([q_def, u'Summary'] + summary_values_raw))
+            rows, rows_raw = self._question_rows(
+                question, criteria_values, criteria_values_raw,
+                conclusion_values, summary_values,
+                conclusion_values_raw, summary_values_raw)
 
             res.append(RegionalCompoundRow(self, self.request, field, rows))
             self.raw_adeq_assess_data.extend(rows_raw)
 
         return res
 
-    def get_adequacy_assessment_data_art10(self):
-        def get_assessed_elements(self, question, country_code):
-            muids = []
+    def _assessed_art10_elements(self, question, country_code, subregions):
+        """Return a map of subregion to its assessed target elements"""
 
-            _region = self.country_region_code
-            _subregions = [
-                _r.subregions
-                for _r in REGIONAL_DESCRIPTORS_REGIONS
-                if _region in _r.code
-            ][0]
+        elements = {}
 
-            _country_regions = [
-                r.code
+        for _subregion in self._country_subregions(country_code, subregions):
+            _muids = self.muids(
+                country_code.upper(), _subregion.upper(), self.year
+            )
 
-                for r in REGIONAL_DESCRIPTORS_REGIONS
+            elements[_subregion.upper()] = question.get_assessed_elements(
+                self.descriptor_obj, muids=_muids)
 
-                if len(r.subregions) == 1
-                   and country_code in r.countries
-                   and r.code in _subregions
+        return elements
+
+    def _collect_target_answers(self, question, article, q_id, subregion,
+                                assess_data, subregion_targets, q_answ,
+                                country_code, answer_values,
+                                answer_values_raw):
+        """Collect the target answers of one country subregion"""
+
+        for target in subregion_targets:
+            option = assess_data.get('{}_{}_{}'.format(
+                article, q_id, target.id)
+            )
+
+            if option is None:
+                continue
+
+            option_txt = q_answ[option]
+            option_score = question.scores[option]
+
+            _val = SPAN_CLASS_EMPTY_COLORBOX_AS_VALUE.format(
+                self._answer_color(option_score),
+                subregion,
+                target.title
+            )
+            _val_raw = u"{}: {}".format(subregion, target.title)
+
+            answer_values[option_txt][country_code].append(_val)
+            answer_values_raw[option_txt][country_code].append(_val_raw)
+
+    def _art10_answer_rows(self, q_def, q_answ, countries, rows, rows_raw,
+                           answer_values, answer_values_raw):
+        """Add the answers of one question as table rows"""
+
+        # Add rows with the answers and values into the table
+        for _answer in q_answ:
+            _countries = answer_values[_answer]
+            values = [
+                ItemList(_countries[country_code])
+                for country_code, _ in countries
             ]
-            for _subregion in _country_regions:
-                _muids = self.muids(
-                    country_code.upper(), _subregion.upper(), self.year
-                )
 
-                muids.append((_subregion.upper(), _muids))
+            _countries_raw = answer_values_raw[_answer]
+            values_raw = [
+                ItemList(_countries_raw[country_code])
+                for country_code, _ in countries
+            ]
 
-            elements = {}
+            rows.append((_answer, values))
+            rows_raw.append(tuple([q_def, _answer] + values_raw))
 
-            for _subreg, _muids in muids:
-                targets = question.get_assessed_elements(self.descriptor_obj,
-                                                         muids=_muids)
-
-                elements[_subreg] = targets
-
-            return elements
-
-        answer_tpl = SPAN_CLASS_EMPTY_COLORBOX_AS_VALUE
+    def get_adequacy_assessment_data_art10(self):
         Field = namedtuple('Field', ['name', 'title'])
 
         countries = self.available_countries
@@ -335,19 +407,11 @@ class NationalAssessmentMixin:
                 country_sums = []
                 country_concl_raw = []
                 country_sums_raw = []
-                country_targets = get_assessed_elements(
-                    self, question, country_code
+                country_targets = self._assessed_art10_elements(
+                    question, country_code, subregions
                 )
-
-                country_regions = [
-                    r.code
-
-                    for r in REGIONAL_DESCRIPTORS_REGIONS
-
-                    if len(r.subregions) == 1
-                       and country_code in r.countries
-                       and r.code in subregions
-                ]
+                country_regions = self._country_subregions(
+                    country_code, subregions)
 
                 for subregion in country_regions:
                     assess_data = self.get_nat_desc_assessment_data(
@@ -355,18 +419,9 @@ class NationalAssessmentMixin:
                     )
 
                     # Setup the conclusion and the summary
-                    score = assess_data.get('{}_{}_Score'.format(article,
-                                                                 q_id))
-                    summary = assess_data.get('{}_{}_Summary'.format(article,
-                                                                     q_id))
-                    summary_raw = summary or "-"
-                    summary = u"<b>{}:</b> {}".format(subregion, summary_raw)
-
-                    conclusion_raw = score and score.conclusion or "-"
-                    conclusion = \
-                        SPAN_CLASS_EMPTY_COLORBOX_AS_VALUE \
-                        .format(self._conclusion_color(score), subregion,
-                                conclusion_raw)
+                    conclusion, conclusion_raw, summary, summary_raw = \
+                        self._conclusion_and_summary(
+                            assess_data, article, q_id, subregion)
 
                     country_concl.append(conclusion)
                     country_sums.append(summary)
@@ -376,28 +431,10 @@ class NationalAssessmentMixin:
                                                              summary_raw))
 
                     # Setup the targets
-                    subregion_targets = country_targets[subregion]
-
-                    for target in subregion_targets:
-                        option = assess_data.get('{}_{}_{}'.format(
-                            article, q_id, target.id)
-                        )
-                        if option is None:
-                            continue
-
-                        option_txt = q_answ[option]
-                        option_score = question.scores[option]
-
-                        _val = answer_tpl.format(
-                            self._answer_color(option_score),
-                            subregion,
-                            target.title
-                        )
-                        _val_raw = u"{}: {}".format(subregion, target.title)
-
-                        answer_values[option_txt][country_code].append(_val)
-                        answer_values_raw[option_txt][country_code]\
-                            .append(_val_raw)
+                    self._collect_target_answers(
+                        question, article, q_id, subregion, assess_data,
+                        country_targets[subregion], q_answ, country_code,
+                        answer_values, answer_values_raw)
 
                 conclusion_values.append(ItemList(country_concl))
                 summary_values.append(ItemList(country_sums))
@@ -405,26 +442,16 @@ class NationalAssessmentMixin:
                 summary_values_raw.append(ItemList(country_sums_raw))
 
             # Add rows with the answers and values into the table
-            for _answer in q_answ:
-                _countries = answer_values[_answer]
-                values = [
-                    ItemList(_countries[country_code])
-                    for country_code, _ in countries
-                ]
-
-                _countries_raw = answer_values_raw[_answer]
-                values_raw = [
-                    ItemList(_countries_raw[country_code])
-                    for country_code, _ in countries
-                ]
-
-                rows.append((_answer, values))
-                rows_raw.append(tuple([q_def, _answer] + values_raw))
+            self._art10_answer_rows(
+                q_def, q_answ, countries, rows, rows_raw,
+                answer_values, answer_values_raw)
 
             rows.append((u'Conclusion', conclusion_values))
             rows.append((u'Summary', summary_values))
-            rows_raw.append(tuple([q_def, u'Conclusion'] + conclusion_values_raw))
-            rows_raw.append(tuple([q_def, u'Summary'] + summary_values_raw))
+            rows_raw.append(
+                tuple([q_def, u'Conclusion'] + conclusion_values_raw))
+            rows_raw.append(
+                tuple([q_def, u'Summary'] + summary_values_raw))
 
             res.append(RegionalCompoundRow(self, self.request, field, rows))
             self.raw_adeq_assess_data.extend(rows_raw)

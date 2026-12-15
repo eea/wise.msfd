@@ -17,6 +17,17 @@ from .utils import (compoundrow, compoundrow2012, newline_separated_itemlist,
                     simple_itemlist)
 
 LITERAL = u"{} ({})"
+
+
+def _suminfo_feature(obj):
+    """Return the feature of a 2012 summary info row"""
+
+    # for tables MSFDb_ the feature column is 'SumInfo2'
+    # for tables MSFDa_ the feature column is 'Summary2'
+    if hasattr(obj, 'SumInfo2'):
+        return getattr(obj, 'SumInfo2')
+
+    return getattr(obj, 'Summary2')
 FMT_0_1_OF_2_OR_3_1F = u"{0} ({1} of {2}, or {3:.1f}%)"
 NO_THEME = 'No theme'
 FMT_0_1_OR_2_0_1F = u"{0} ({1} or {2:0.1f}%)"
@@ -378,6 +389,57 @@ class RegDescA82018Row(BaseRegDescRow):
         return self._get_value_achiev_row(column_name)
 
     @compoundrow
+    def _country_criteria_data(self, country_code):
+        """Return the reported rows of a country having a parameter"""
+
+        return [
+            row
+
+            for row in self.db_data
+
+            if row.CountryCode == country_code
+            and row.Parameter
+        ]
+
+    def _value_unit_values(self, data, crit, value_units, value_units_other):
+        """Return the labeled value unit counts of a criterion"""
+
+        value = []
+
+        for value_unit in value_units:
+            found = [
+                x.ValueUnit
+
+                for x in data
+
+                if (x.ValueUnit == value_unit
+                    and x.Criteria == crit.id
+                    and x.ValueUnit != 'Other')
+            ]
+
+            if found:
+                value.append(LITERAL.format(
+                    self.get_label_for_value(value_unit), len(found))
+                )
+
+        for value_unit in value_units_other:
+            found = [
+                x.ValueUnitOther
+
+                for x in data
+
+                if (x.ValueUnitOther == value_unit
+                    and x.Criteria == crit.id
+                    and x.ValueUnit == 'Other')
+            ]
+
+            if found:
+                value.append(LITERAL.format(
+                    self.get_label_for_value(value_unit), len(found))
+                )
+
+        return value
+
     def get_value_unit_row(self):
         rows = []
         value_units = self.get_unique_values('ValueUnit')
@@ -390,46 +452,9 @@ class RegDescA82018Row(BaseRegDescRow):
             values = []
 
             for country_code, country_name in self.countries:
-                value = []
-                data = [
-                    row
-
-                    for row in self.db_data
-
-                    if row.CountryCode == country_code
-                    and row.Parameter
-                ]
-
-                for value_unit in value_units:
-                    found = [
-                        x.ValueUnit
-
-                        for x in data
-
-                        if (x.ValueUnit == value_unit
-                            and x.Criteria == crit.id
-                            and x.ValueUnit != 'Other')
-                    ]
-
-                    if found:
-                        value.append(LITERAL.format(
-                            self.get_label_for_value(value_unit), len(found))
-                        )
-                for value_unit in value_units_other:
-                    found = [
-                        x.ValueUnitOther
-
-                        for x in data
-
-                        if (x.ValueUnitOther == value_unit
-                            and x.Criteria == crit.id
-                            and x.ValueUnit == 'Other')
-                    ]
-
-                    if found:
-                        value.append(LITERAL.format(
-                            self.get_label_for_value(value_unit), len(found))
-                        )
+                data = self._country_criteria_data(country_code)
+                value = self._value_unit_values(
+                    data, crit, value_units, value_units_other)
 
                 if not value:
                     values.append(self.not_rep)
@@ -1269,26 +1294,32 @@ class RegDescA82012(BaseRegComplianceView):
 
         return rows
 
-    def get_elements_row(self):
-        themes_fromdb = FEATURES_DB_2012
-        rows = []
+    def _theme_country_values(self, country, feats):
+        """Return the labeled feature counts of one country"""
 
-        # for tables MSFDb_ the feature column is 'SumInfo2'
-        # for tables MSFDa_ the feature column is 'Summary2'
-        feature_col_b = 'SumInfo2'
-        feature_col_a = 'Summary2'
+        value = []
+        muids = self.all_countries.get(country, [])
+        rows = list(chain(*list(self.suminfo2_data.values())))
 
-        def get_feature(obj):
-            if hasattr(obj, feature_col_b):
-                return getattr(obj, feature_col_b)
+        for feature in feats:
+            data = [
+                r
 
-            return getattr(obj, feature_col_a)
+                for r in rows
 
-        all_features = set([
-            get_feature(r)
+                if r.MarineUnitID in muids
+                and _suminfo_feature(r) == feature
+            ]
 
-            for r in chain(*list(self.suminfo2_data.values()))
-        ])
+            if not data:
+                continue
+
+            value.append(LITERAL.format(feature, len(data)))
+
+        return value
+
+    def _themes_by_feature(self, all_features, themes_fromdb):
+        """Group the features by their theme"""
 
         all_themes = defaultdict(list)
 
@@ -1301,30 +1332,26 @@ class RegDescA82012(BaseRegComplianceView):
             theme = themes_fromdb[feature].theme
             all_themes[theme].append(feature)
 
+        return all_themes
+
+    def get_elements_row(self):
+        themes_fromdb = FEATURES_DB_2012
+        rows = []
+
+        all_features = set([
+            _suminfo_feature(r)
+
+            for r in chain(*list(self.suminfo2_data.values()))
+        ])
+
+        all_themes = self._themes_by_feature(all_features, themes_fromdb)
+
         for theme, feats in all_themes.items():
-            values = []
-
-            for country in self.countries:
-                value = []
-                muids = self.all_countries.get(country, [])
-
-                for feature in feats:
-                    data = [
-                        r
-
-                        for r in chain(*list(self.suminfo2_data.values()))
-
-                        if r.MarineUnitID in muids
-                        and get_feature(r) == feature
-                    ]
-
-                    if not data:
-                        continue
-
-                    val = LITERAL.format(feature, len(data))
-                    value.append(val)
-
-                values.append(newline_separated_itemlist(value))
+            values = [
+                newline_separated_itemlist(
+                    self._theme_country_values(country, feats))
+                for country in self.countries
+            ]
 
             rows.append((theme, values))
 

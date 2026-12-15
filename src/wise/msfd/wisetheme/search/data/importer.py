@@ -183,6 +183,30 @@ def make_mappings(data):
     #     k = k.replace(' ', '_').replace('(', '').replace(')')
 
 
+def _merge_detail_record(main, rec, i, measure_name):
+    """Merge a details record into the master record, reporting conflicts"""
+
+    keys = list(main.keys())
+
+    for k, v in rec.items():
+        # uses the key from master record
+        for mk in keys:
+            if k.lower().strip() == mk.lower().strip():
+                k = mk
+        k = remap(k)
+        if k in main \
+                and main[k] \
+                and main[k].lower() != v.lower():
+            print("Data conflict at position: : {} ({})".format(
+                i, main['_id']))
+            print("Key: {}. Conflicting sheet: {}.".format(k, measure_name))
+            print("Master value: <{}>. Sheet value: <{}>".format(
+                main[k], v))
+            print("")
+        else:
+            main[k] = v
+
+
 def main():
     host = 'localhost'
     # host = '10.50.4.114'
@@ -201,24 +225,7 @@ def main():
         measure_name = main[OM]
         rec = data[measure_name][main['_id']]
 
-        keys = list(main.keys())
-        for k, v in rec.items():
-            # uses the key from master record
-            for mk in keys:
-                if k.lower().strip() == mk.lower().strip():
-                    k = mk
-            k = remap(k)
-            if k in main \
-                    and main[k] \
-                    and main[k].lower() != v.lower():
-                print("Data conflict at position: : {} ({})".format(
-                    i, main['_id']))
-                print("Key: {}. Conflicting sheet: {}.".format(k, measure_name))
-                print("Master value: <{}>. Sheet value: <{}>".format(
-                    main[k], v))
-                print("")
-            else:
-                main[k] = v
+        _merge_detail_record(main, rec, i, measure_name)
 
         fix_descriptor(main)
         fix_impacts(main)

@@ -173,6 +173,72 @@ class BootstrapCompliance(BrowserView):
 
         self.create_comments_folder(rda)
 
+    def _ensure_nda_folder(self, cf, art, layout, article=None):
+        """Create a 2022 assessment folder if it does not exist"""
+
+        if art.lower() in cf.contentIds():
+            return cf[art.lower()]
+
+        nda = create(cf,
+                     WISE_MSFD_NATIONALDESCRIPTORASSESSMENT,
+                     title=art)
+
+        logger.info(CREATED_NATIONALDESCRIPTORASSESSMENT_S,
+                    nda.absolute_url())
+
+        self.set_layout(nda, layout)
+
+        if article:
+            nda._article = article
+
+        return nda
+
+    def _make_descriptor_articles(self, df, desc_code):
+        """Create the article folders of a descriptor folder"""
+
+        # articles 8, 9, 10
+        for art in self._get_articles():
+            self.create_nda_folder(df, desc_code, art)
+
+        # article 11
+        self.create_nda_folder(df, desc_code, 'Art11')
+
+        # article 13, 14, 18
+        self.create_nda_folder(df, desc_code, 'Art13',
+                               '@@nat-desc-art-view-2022')
+        self.create_nda_folder(df, desc_code, 'Art14',
+                               '@@nat-desc-art-view-2022')
+        self.create_nda_folder(df, desc_code, 'Art18')
+
+    def _make_descriptors_folders(self, reg):
+        """Create the descriptor folders of a country region folder"""
+
+        for desc_code, description in self._get_descriptors():
+            if desc_code.lower() in reg.contentIds():
+                df = reg[desc_code.lower()]
+            else:
+                df = create(reg, 'Folder', title=description, id=desc_code)
+                alsoProvides(df, interfaces.IDescriptorFolder)
+
+            self._make_descriptor_articles(df, desc_code)
+
+    def _make_region_folder(self, cf, regid, region):
+        """Create a country region folder and its descriptor folders"""
+
+        if regid.lower() in cf.contentIds():
+            reg = cf[regid.lower()]
+        else:
+            reg = create(cf,
+                         'Folder',
+                         title=region,
+                         id=regid.lower())
+            alsoProvides(reg, interfaces.INationalRegionDescriptorFolder)
+            self.set_layout(reg, '@@nat-desc-reg-view')
+
+        self._make_descriptors_folders(reg)
+
+        return reg
+
     def make_country(self, parent, country_code, name):
         """make_country"""
         if country_code.lower() in parent.contentIds():
@@ -184,80 +250,21 @@ class BootstrapCompliance(BrowserView):
                         id=country_code)
 
         # create 2022 Cross cutting assessment folder
-        art = 'cross-cutting-2022'
-        if art.lower() in cf.contentIds():
-            nda = cf[art.lower()]
-        else:
-            nda = create(cf,
-                         WISE_MSFD_NATIONALDESCRIPTORASSESSMENT,
-                         title=art)
-
-            logger.info(CREATED_NATIONALDESCRIPTORASSESSMENT_S,
-                        nda.absolute_url())
-
-            self.set_layout(nda, '@@nat-desc-art-view-cross-cutting')
+        self._ensure_nda_folder(
+            cf, 'cross-cutting-2022', '@@nat-desc-art-view-cross-cutting')
 
         # Art 13 create 2022 completeness assessment folder
-        art = 'art13-completeness-2022'
-        if art.lower() in cf.contentIds():
-            nda = cf[art.lower()]
-        else:
-            nda = create(cf,
-                         WISE_MSFD_NATIONALDESCRIPTORASSESSMENT,
-                         title=art)
-
-            logger.info(CREATED_NATIONALDESCRIPTORASSESSMENT_S,
-                        nda.absolute_url())
-
-            self.set_layout(nda, '@@nat-desc-art-view-completeness')
-            nda._article = 'Art13Completeness'
+        self._ensure_nda_folder(
+            cf, 'art13-completeness-2022', '@@nat-desc-art-view-completeness',
+            article='Art13Completeness')
 
         # Art 14 create 2022 completeness assessment folder
-        art = 'art14-completeness-2022'
-        if art.lower() in cf.contentIds():
-            nda = cf[art.lower()]
-        else:
-            nda = create(cf,
-                         WISE_MSFD_NATIONALDESCRIPTORASSESSMENT,
-                         title=art)
-
-            logger.info(CREATED_NATIONALDESCRIPTORASSESSMENT_S,
-                        nda.absolute_url())
-
-            self.set_layout(nda, '@@nat-desc-art-view-completeness')
-            nda._article = 'Art14Completeness'
+        self._ensure_nda_folder(
+            cf, 'art14-completeness-2022', '@@nat-desc-art-view-completeness',
+            article='Art14Completeness')
 
         for regid, region in self.get_country_regions(country_code):
-            if regid.lower() in cf.contentIds():
-                reg = cf[regid.lower()]
-            else:
-                reg = create(cf,
-                             'Folder',
-                             title=region,
-                             id=regid.lower())
-                alsoProvides(reg, interfaces.INationalRegionDescriptorFolder)
-                self.set_layout(reg, '@@nat-desc-reg-view')
-
-            for desc_code, description in self._get_descriptors():
-                if desc_code.lower() in reg.contentIds():
-                    df = reg[desc_code.lower()]
-                else:
-                    df = create(reg, 'Folder', title=description, id=desc_code)
-                    alsoProvides(df, interfaces.IDescriptorFolder)
-
-                # articles 8, 9, 10
-                for art in self._get_articles():
-                    self.create_nda_folder(df, desc_code, art)
-
-                # article 11
-                self.create_nda_folder(df, desc_code, 'Art11')
-
-                # article 13, 14, 18
-                self.create_nda_folder(df, desc_code, 'Art13',
-                                       '@@nat-desc-art-view-2022')
-                self.create_nda_folder(df, desc_code, 'Art14',
-                                       '@@nat-desc-art-view-2022')
-                self.create_nda_folder(df, desc_code, 'Art18')
+            self._make_region_folder(cf, regid, region)
 
         return cf
 

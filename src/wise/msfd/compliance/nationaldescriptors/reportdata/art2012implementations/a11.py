@@ -680,42 +680,46 @@ class Article11(BaseArticle2012):
                                        raw_values)
             self.rows.append(row)
 
-    def setup_data(self):
-        descriptor_class = get_descriptor(self.descriptor)
-        all_ids = descriptor_class.all_ids()
-        self.descriptor_label = descriptor_class.title
+    def _file_monitoring_nodes(self, fileurl):
+        """Return the (MON, MONSub) nodes of a report file"""
 
-        if self.descriptor.startswith('D1.'):
-            all_ids.add('D1')
+        try:
+            root = self.get_report_file_root(fileurl)
+        except XMLSyntaxError:
+            return [], []
 
-        fileurls = self._filename
+        region = xp('//Region', root)
+
+        if region:
+            region = region[0].text
+
+        if region not in self.context.regions:
+            return [], []
+
+        if root.tag == 'MON':
+            return xp('//MonitoringProgrammes/*', root), []
+
+        if root.tag == 'MONSub':
+            return [], xp('//SubProgrammes/*', root)
+
+        return [], []
+
+    def _collect_monitoring_nodes(self, fileurls):
+        """Separate monitoring programmes from sub programmes nodes"""
+
         _mp_nodes = []
         _sub_prog_nodes = []
 
-        # separate Monitoring Programmes from Sub Programmes
         for fileurl in fileurls:
-            try:
-                root = self.get_report_file_root(fileurl)
-            except XMLSyntaxError:
-                continue
+            mp_nodes, sub_prog_nodes = self._file_monitoring_nodes(fileurl)
+            _mp_nodes.extend(mp_nodes)
+            _sub_prog_nodes.extend(sub_prog_nodes)
 
-            region = xp('//Region', root)
+        return _mp_nodes, _sub_prog_nodes
 
-            if region:
-                region = region[0].text
+    def _unique_mp_nodes(self, _mp_nodes):
+        """Filter duplicate MP nodes, only keep the latest"""
 
-            if region not in self.context.regions:
-                continue
-
-            if root.tag == 'MON':
-                nodes = xp('//MonitoringProgrammes/*', root)
-                _mp_nodes.extend(nodes)
-
-            if root.tag == 'MONSub':
-                nodes = xp('//SubProgrammes/*', root)
-                _sub_prog_nodes.extend(nodes)
-
-        # filter duplicate MP nodes, only keep the latest
         mp_seen = []
         mp_nodes = []
 
@@ -725,7 +729,11 @@ class Article11(BaseArticle2012):
 
             mp_nodes.append(mp_node)
 
-        # filter duplicate SubProg nodes, only keep the latest
+        return mp_nodes
+
+    def _unique_sub_prog_nodes(self, _sub_prog_nodes):
+        """Filter duplicate SubProg nodes, only keep the latest"""
+
         sub_prog_seen = []
         sub_prog_nodes = []
 
@@ -737,49 +745,76 @@ class Article11(BaseArticle2012):
 
             sub_prog_nodes.append(sub_node)
 
+        return sub_prog_nodes
+
+    def _sub_programme_node(self, sub_prog, sub_prog_nodes):
+        """Return the node of a referenced sub programme"""
+
+        subprog_id = xp('./SubMonitoringProgrammeID/text()', sub_prog)
+        subprog_id = subprog_id[0].replace('.xml', '').strip()
+
+        sub_prog_node = [
+            x
+            for x in sub_prog_nodes
+            if xp('./Q4g_SubProgrammeID', x)[0].text == subprog_id
+        ]
+
+        if isinstance(sub_prog_node, list) and len(sub_prog_node) > 0:
+            return sub_prog_node[0]
+
+        return SUBEMPTY
+
+    def _items_for_mp(self, mp, sub_prog_nodes, all_ids):
+        """Return the items of one monitoring programme"""
+
+        # filter empty nodes
+        if not mp.getchildren():
+            return []
+
+        # filter mp node by ges criteria
+        ges_crit = xp('.//Q5a_RelevantGESCriteria', mp)
+        if ges_crit:
+            ges_crit_text = ges_crit[0].text
+            ges_crit = (
+                ges_crit_text
+                and set(ges_crit_text.split(' '))
+                or set()
+            )
+
+        if not all_ids.intersection(ges_crit):
+            return []
+
+        items = []
+
+        for sub_prog in xp('.//ReferenceSubProgramme', mp):
+            subp_name = xp('./SubMonitoringProgrammeName/text()', sub_prog)
+            subp_name = subp_name or ['No name']
+
+            sub_prog_node = self._sub_programme_node(
+                sub_prog, sub_prog_nodes)
+
+            items.append(self._make_item(mp, sub_prog_node, subp_name[0]))
+
+        return items
+
+    def setup_data(self):
+        descriptor_class = get_descriptor(self.descriptor)
+        all_ids = descriptor_class.all_ids()
+        self.descriptor_label = descriptor_class.title
+
+        if self.descriptor.startswith('D1.'):
+            all_ids.add('D1')
+
+        _mp_nodes, _sub_prog_nodes = self._collect_monitoring_nodes(
+            self._filename)
+
+        mp_nodes = self._unique_mp_nodes(_mp_nodes)
+        sub_prog_nodes = self._unique_sub_prog_nodes(_sub_prog_nodes)
+
         items = []
 
         for mp in mp_nodes:
-            # filter empty nodes
-            if not mp.getchildren():
-                continue
-
-            # filter mp node by ges criteria
-            ges_crit = xp('.//Q5a_RelevantGESCriteria', mp)
-            if ges_crit:
-                ges_crit_text = ges_crit[0].text
-                ges_crit = (
-                    ges_crit_text
-                    and set(ges_crit_text.split(' '))
-                    or set()
-                )
-
-            if not all_ids.intersection(ges_crit):
-                continue
-
-            subprogrammes = xp('.//ReferenceSubProgramme', mp)
-
-            for sub_prog in subprogrammes:
-                subprog_id = xp(
-                    './SubMonitoringProgrammeID/text()', sub_prog)
-                subprog_id = subprog_id[0].replace('.xml', '').strip()
-                subp_name = xp(
-                    './SubMonitoringProgrammeName/text()', sub_prog)
-                subp_name = subp_name or ['No name']
-
-                sub_prog_node = [
-                    x
-                    for x in sub_prog_nodes
-                    if xp('./Q4g_SubProgrammeID', x)[0].text == subprog_id
-                ]
-                if (isinstance(sub_prog_node, list)
-                        and len(sub_prog_node) > 0):
-                    sub_prog_node = sub_prog_node[0]
-                else:
-                    sub_prog_node = SUBEMPTY
-
-                item = self._make_item(mp, sub_prog_node, subp_name[0])
-                items.append(item)
+            items.extend(self._items_for_mp(mp, sub_prog_nodes, all_ids))
 
         self.rows = []
 
@@ -789,7 +824,6 @@ class Article11(BaseArticle2012):
         self.cols = items
 
         self.items_to_rows(items)
-
     def __call__(self):
         self.setup_data()
 
@@ -1023,6 +1057,42 @@ class Article11Compare(Article11):
 
         self.data_2020 = data_2020
 
+    def _translate_values(self, values, seen):
+        """Retrieve translations for the not yet seen string values"""
+
+        for value in values:
+            if not isinstance(value, six.string_types):
+                continue
+
+            if value in seen:
+                continue
+
+            retrieve_translation(self.country_code, value)
+            seen.add(value)
+
+    def _translate_rows_2014(self, rows, translatables, seen):
+        """Initiate translation for 2014 data"""
+
+        for row in rows:
+            if not row:
+                continue
+
+            if row.title not in translatables:
+                continue
+
+            self._translate_values(row.raw_values, seen)
+
+    def _translate_rows_2020(self, rows, translatables, seen):
+        """Initiate translation for 2020 data"""
+
+        for row in rows:
+            field = row[0]
+
+            if field.title not in translatables:
+                continue
+
+            self._translate_values(row[1], seen)
+
     def auto_translate(self):
         try:
             self.setup_data()
@@ -1033,37 +1103,11 @@ class Article11Compare(Article11):
         seen = set()
 
         # initiate translation for 2014 data
-        for row in self.rows:
-            if not row:
-                continue
-
-            if row.title not in translatables:
-                continue
-
-            for value in row.raw_values:
-                if not isinstance(value, six.string_types):
-                    continue
-
-                if value not in seen:
-                    retrieve_translation(self.country_code, value)
-                    seen.add(value)
+        self._translate_rows_2014(self.rows, translatables, seen)
 
         # initiate translation for 2020 data
-        for row in self.data_2020[0][1]:
-            field = row[0]
-
-            if field.title not in translatables:
-                continue
-
-            values = row[1]
-
-            for value in values:
-                if not isinstance(value, six.string_types):
-                    continue
-
-                if value not in seen:
-                    retrieve_translation(self.country_code, value)
-                    seen.add(value)
+        self._translate_rows_2020(
+            self.data_2020[0][1], translatables, seen)
 
         return ''
 

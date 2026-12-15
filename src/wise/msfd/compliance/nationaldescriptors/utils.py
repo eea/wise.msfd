@@ -41,18 +41,10 @@ def proxy_cmp(self, other, ignore_field='MarineReportingUnit'):
     # return True
 
 
-def consolidate_date_by_mru(data):
-    """ Takes data (proxies of data) organized by mru and groups them according
-    to similarity of data (while ignoring the mru of that proxied row)
-
-    This is used by the A9 2018 report.
-    """
+def _group_similar_rows(data):
+    """Group the proxies according to the similarity of their data"""
 
     groups = []
-
-    # Rows without MRU reported
-    # This case applies for Art9, when justification for delay is reported
-    rows_without_mru = []
 
     for obj in chain(*list(data.values())):
         found = False
@@ -68,6 +60,54 @@ def consolidate_date_by_mru(data):
 
         if not found:
             groups.append([obj])
+
+    return groups
+
+
+def _mrus_label(mrus):
+    """Return the LabeledItemList of a tuple of marine unit ids"""
+
+    mrus_labeled = tuple([
+        ItemLabel(row, u'{} ({})'.format(GES_LABELS.get('mrus', row), row))
+
+        for row in mrus
+    ])
+
+    return LabeledItemList(rows=mrus_labeled)
+
+
+def _add_rows_without_mru(rows, rows_without_mru):
+    """Add the rows without mru if the GESComponent has no reported data"""
+
+    # TODO how to explain better?
+    # Skip rows from rows_without_mru if the GESComponent exists
+    # in rows (we do not insert justification delay/non-use
+    # if the GESComponent has reported data)
+    # example: ges component D6C3, D6C4
+    # .../fi/bal/d6/art9/@@view-report-data-2018
+    ges_comps_with_data = set(x.GESComponent.id for x in rows)
+
+    for row_extra in rows_without_mru:
+        ges_comp = row_extra.GESComponent.id
+
+        if ges_comp in ges_comps_with_data:
+            continue
+
+        rows.append(row_extra)
+
+
+def consolidate_date_by_mru(data):
+    """ Takes data (proxies of data) organized by mru and groups them according
+    to similarity of data (while ignoring the mru of that proxied row)
+
+    This is used by the A9 2018 report.
+    """
+
+    groups = _group_similar_rows(data)
+
+    # Rows without MRU reported
+    # This case applies for Art9, when justification for delay is reported
+    rows_without_mru = []
 
     # regroup the data by mru, now that we found identical rows
     regroup = defaultdict(list)
@@ -88,30 +128,8 @@ def consolidate_date_by_mru(data):
     # rewrite the result keys to list of MRUs
 
     for mrus, rows in regroup.items():
-        mrus_labeled = tuple([
-            ItemLabel(row, u'{} ({})'.format(GES_LABELS.get('mrus', row), row))
-
-            for row in mrus
-        ])
-        label = LabeledItemList(rows=mrus_labeled)
-
-        # TODO how to explain better?
-        # Skip rows from rows_without_mru if the GESComponent exists
-        # in rows (we do not insert justification delay/non-use
-        # if the GESComponent has reported data)
-        # example: ges component D6C3, D6C4
-        # .../fi/bal/d6/art9/@@view-report-data-2018
-
-        ges_comps_with_data = set(x.GESComponent.id for x in rows)
-
-        for row_extra in rows_without_mru:
-            ges_comp = row_extra.GESComponent.id
-
-            if ges_comp in ges_comps_with_data:
-                continue
-
-            rows.append(row_extra)
-
+        label = _mrus_label(mrus)
+        _add_rows_without_mru(rows, rows_without_mru)
         # rows.extend(rows_without_mru)
         out[label] = rows
 
@@ -156,6 +174,110 @@ def consolidate_singlevalue_to_list(proxies, fieldname, order=None):
     return res
 
 
+def _main_field_name(value):
+    """Return the display name of a main field value"""
+
+    return hasattr(value, 'name') and value.name or value
+
+
+def _unique_main_field_values(proxies, main_fieldname):
+    """Return the list of unique values of the main field"""
+
+    main_field_vals = []
+    seen = []
+
+    for proxy in proxies:
+        fvalue = getattr(proxy, main_fieldname)
+        name = _main_field_name(fvalue)
+
+        if name not in seen:
+            seen.append(name)
+            main_field_vals.append(fvalue)
+
+    return main_field_vals
+
+
+def _proxy_hash_map(proxies, main_fieldname, group_fields):
+    """Map the proxies by a hash ignoring the main and group fields"""
+
+    proxy_hash_map = defaultdict(list)
+
+    # create a map of unique proxies by creating a hash with
+    # ignoring the main and the group fields
+    for o in proxies:
+        __k = o.hash_multi((main_fieldname, ) + group_fields)
+        proxy_hash_map[__k].append(o)
+
+    return proxy_hash_map
+
+
+def _field_proxy_values(proxy, gfield):
+    """Return the values of a group field of a proxy, as a list"""
+
+    v = getattr(proxy, gfield)
+
+    if isinstance(v, ItemList):
+        return v.rows
+
+    return v and [v] or []
+
+
+def _collect_group_values(proxy_sets, main_field_vals, main_fieldname,
+                          group_fields):
+    """Group the data of a proxy set into the group fields"""
+
+    values = defaultdict(lambda: defaultdict(list))
+
+    # iterate over all proxy sets, and group the data
+    # into the 'group_fields'
+    for proxy in proxy_sets:
+        proxy_value = _main_field_name(getattr(proxy, main_fieldname))
+
+        for main_field in main_field_vals:
+            name = _main_field_name(main_field)
+
+            if proxy_value != name:
+                continue
+
+            for gfield in group_fields:
+                values[name][gfield].extend(
+                    _field_proxy_values(proxy, gfield))
+
+    return values
+
+
+def _unique_group_values(vals):
+    """Return the de-duplicated values of a group field"""
+
+    if not vals:
+        return []
+
+    if isinstance(vals[0], ItemLabel):
+        seen = set()
+
+        # This works because set.add returns None, so the
+        # expression in the list comprehension always yields obj,
+        # but only if obj.name has not already been added to seen
+        return [
+            seen.add(obj.name) or obj
+            for obj in vals
+            if obj.name not in seen
+        ]
+
+    return sorted(set(vals))
+
+
+def _group_item_list(group_fields, vals):
+    """Return the ItemListGroup of one main field value"""
+
+    unique_vals = []
+
+    for _gfield in group_fields:
+        unique_vals.append((_gfield, _unique_group_values(vals[_gfield])))
+
+    return ItemListGroup(unique_vals)
+
+
 @timeit
 def group_multiple_fields(proxies, main_fieldname, group_fields, order):
     """ Given a 'main_fieldname', get all unique values from that field and
@@ -168,77 +290,21 @@ def group_multiple_fields(proxies, main_fieldname, group_fields, order):
         gescriteria, parameters
     """
 
-    main_field_vals = []
-    seen = []
-
-    proxy_hash_map = defaultdict(list)
-
-    # create a map of unique proxies by creating a hash with
-    # ignoring the main and the group fields
-    for o in proxies:
-        __k = o.hash_multi((main_fieldname, ) + group_fields)
-        proxy_hash_map[__k].append(o)
+    proxy_hash_map = _proxy_hash_map(proxies, main_fieldname, group_fields)
 
     # get all unique main_field values
-    for proxy in proxies:
-        fvalue = getattr(proxy, main_fieldname)
-        name = hasattr(fvalue, 'name') and fvalue.name or fvalue
-
-        if name not in seen:
-            seen.append(name)
-            main_field_vals.append(fvalue)
-
+    main_field_vals = _unique_main_field_values(proxies, main_fieldname)
     res = []
 
     # make the grouping of the field values
     for _, proxy_sets in proxy_hash_map.items():
         res_proxy = proxy_sets[0]
-        values = defaultdict(lambda: defaultdict(list))
-
-        # iterate over all proxy sets, and group the data
-        # into the 'group_fields'
-        for proxy in proxy_sets:
-            for main_field in main_field_vals:
-                name = (hasattr(main_field, 'name') and main_field.name
-                        or main_field)
-
-                if getattr(proxy, main_fieldname).name != name:
-                    continue
-
-                for gfield in group_fields:
-                    v = getattr(proxy, gfield)
-
-                    if isinstance(v, ItemList):
-                        v = v.rows
-                    else:
-                        v = v and [v] or []
-
-                    values[name][gfield].extend(v)
+        values = _collect_group_values(
+            proxy_sets, main_field_vals, main_fieldname, group_fields)
 
         for _field, vals in values.items():
-            unique_vals = []
-
-            for _gfield in group_fields:
-                __vals = vals[_gfield]
-
-                if __vals and isinstance(__vals[0], ItemLabel):
-                    seen = set()
-
-                    # This works because set.add returns None, so the
-                    # expression in the list comprehension always yields obj,
-                    # but only if obj.name has not already been added to seen
-                    __vals = [
-                        seen.add(obj.name) or obj
-                        for obj in __vals
-                        if obj.name not in seen
-                    ]
-                else:
-                    __vals = sorted(set(__vals))
-
-                unique_vals.append((_gfield, __vals))
-
             res_proxy.set_value(
-                _field, ItemListGroup(unique_vals)
+                _field, _group_item_list(group_fields, vals)
             )
 
         res.append(res_proxy)
@@ -273,42 +339,57 @@ class Proxy2018(object):
 
         label_collection = field.label_collection
         converter_name = field.converter
-        filter_values = field.filter_values
         # separator used to split the value in a field, default is ','
         separator = field.separator
 
         # assert (label_name or converter), 'Field should be dropped'
 
-        if filter_values:
-            ok_values = getattr(self.report_class, filter_values)
-
-            if ok_values:
-                values = set(value.split(','))
-                filtered = values.intersection(ok_values)
-                value = u','.join(filtered)
+        value = self._filter_field_value(field, value)
 
         if converter_name:
             assert '.' not in converter_name
-            converter = getattr(convert, converter_name)
-
-            # special convert method, needs the report_class instance to get
-            # additional info like url, article, descriptor, region etc.
-            if converter_name.startswith('__'):
-                value = converter(
-                    field, value, self.report_class
-                )
-            else:
-                if separator:
-                    value = converter(
-                        field, value, self.report_class.country_code, separator)
-                else:
-                    value = converter(
-                        field, value, self.report_class.country_code)
+            value = self._convert_field_value(field, value, separator)
 
         elif label_collection:
             title = GES_LABELS.get(label_collection, value)
             value = ItemLabel(value, title)
         setattr(self, fieldname, value)
+
+    def _filter_field_value(self, field, value):
+        """Return the value filtered against the report class values"""
+
+        if not field.filter_values:
+            return value
+
+        ok_values = getattr(self.report_class, field.filter_values)
+
+        if not ok_values:
+            return value
+
+        values = set(value.split(','))
+        filtered = values.intersection(ok_values)
+
+        return u','.join(filtered)
+
+    def _convert_field_value(self, field, value, separator):
+        """Apply the converter of a field to a value"""
+
+        converter_name = field.converter
+        converter = getattr(convert, converter_name)
+
+        # special convert method, needs the report_class instance to get
+        # additional info like url, article, descriptor, region etc.
+        if converter_name.startswith('__'):
+            return converter(
+                field, value, self.report_class
+            )
+
+        if separator:
+            return converter(
+                field, value, self.report_class.country_code, separator)
+
+        return converter(
+            field, value, self.report_class.country_code)
 
     def __init__(self, obj, report_class, extra=None):
         self.__o = obj       # the proxied object

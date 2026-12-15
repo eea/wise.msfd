@@ -264,6 +264,106 @@ def register_form_a10_2012(klass):
     return klass
 
 
+def _xls_data_length(wdata):
+    """Return the number of rows of a worksheet dataset"""
+
+    if isinstance(wdata, list):
+        return len(wdata)
+
+    return wdata.count()
+
+
+def _xls_field_needed(wdata, field, count_data):
+    """Return True if all the values of a field are printable"""
+
+    for j in range(count_data):
+        field_val = getattr(wdata[j], field)
+
+        if not isinstance(field_val,
+                          string_types + (datetime, float,
+                                          int, type(None))):
+            return False
+
+    return True
+
+
+def _xls_fields_needed(wdata, fields, count_data):
+    """Return the fields that can be written as plain xls values"""
+
+    fields_needed = []
+
+    for f in fields:
+        if _xls_field_needed(wdata, f, count_data):
+            fields_needed.append(f)
+
+    return fields_needed
+
+
+def _xls_cell_label(value, field, blacklist_labels):
+    """Return the printable label of a cell value"""
+
+    if isinstance(value, datetime):
+        value = value.isoformat()
+
+    label = value
+
+    # meaning its a concatenated list
+    if isinstance(label, string_types) and '###' in label:
+        distinct_vals = set(label.split('###'))
+
+        return "; ".join([
+            print_value_xls(v, field)
+            for v in distinct_vals]
+        )
+
+    if field not in blacklist_labels:
+        return print_value_xls(value, field)
+
+    return label
+
+
+def _xls_write(worksheet, row, col, label):
+    """Write a cell value, falling back to its string representation"""
+
+    try:
+        worksheet.write(row, col, label)
+    except TypeError:
+        worksheet.write(row, col, str(label))
+
+
+def _write_xls_sheet(workbook, wtitle, wdata, blacklist_labels):
+    """Write a worksheet with the given data, skip empty datasets"""
+
+    # check data length, we do not create empty sheets
+    count_data = _xls_data_length(wdata)
+
+    if not count_data:
+        return
+
+    worksheet = workbook.add_worksheet(wtitle)
+
+    row0 = wdata[0]
+    is_tuple = isinstance(row0, tuple)
+
+    if not is_tuple:
+        fields = get_obj_fields(row0, False)
+    else:
+        fields = row0._fields
+
+    # write titles, filter fields
+    # exclude relationship type fields
+    fields_needed = _xls_fields_needed(wdata, fields, count_data)
+
+    for i, f in enumerate(fields_needed):
+        worksheet.write(0, i, f)
+
+    for j, row in enumerate(wdata):
+        for i, f in enumerate(fields_needed):
+            value = row[i] if is_tuple else getattr(row, f)
+            label = _xls_cell_label(value, f, blacklist_labels)
+            _xls_write(worksheet, j + 1, i, label)
+
+
 def data_to_xls(data, blacklist_labels=None):
     """ Convert python export data to XLS stream of data
 
@@ -279,78 +379,13 @@ def data_to_xls(data, blacklist_labels=None):
     workbook = xlsxwriter.Workbook(out, {'in_memory': True})
 
     for wtitle, wdata in data:
-        # check data length, we do not create empty sheets
-
-        if isinstance(wdata, list):
-            count_data = len(wdata)
-        else:
-            count_data = wdata.count()
-
-        if not count_data:
-            continue
-
-        worksheet = workbook.add_worksheet(wtitle)
-
-        row0 = wdata[0]
-        is_tuple = isinstance(row0, tuple)
-
-        if not is_tuple:
-            fields = get_obj_fields(row0, False)
-        else:
-            fields = row0._fields
-
-        # write titles, filter fields
-        # exclude relationship type fields
-        fields_needed = list()
-
-        for i, f in enumerate(fields):
-            field_needed = True
-
-            for j in range(count_data):
-                field_val = getattr(wdata[j], f)
-
-                if not isinstance(field_val,
-                                  string_types + (datetime, float,
-                                                  int, type(None))):
-                    field_needed = False
-
-                    break
-
-            if field_needed:
-                fields_needed.append(f)
-                worksheet.write(0, fields_needed.index(f), f)
-
-        for j, row in enumerate(wdata):
-            for i, f in enumerate(fields_needed):
-                if not is_tuple:
-                    value = getattr(row, f)
-                else:
-                    value = row[i]
-
-                if isinstance(value, datetime):
-                    value = value.isoformat()
-
-                label = value
-
-                # meaning its a concatenated list
-                if isinstance(label, string_types) and '###' in label:
-                    distinct_vals = set(label.split('###'))
-                    label = "; ".join([
-                        print_value_xls(v, f)
-                        for v in distinct_vals]
-                    )
-                elif f not in blacklist_labels:
-                    label = print_value_xls(value, f)
-
-                try:
-                    worksheet.write(j + 1, i, label)
-                except TypeError:
-                    worksheet.write(j + 1, i, str(label))
+        _write_xls_sheet(workbook, wtitle, wdata, blacklist_labels)
 
     workbook.close()
     out.seek(0)
 
     return out
+
 
 
 ART_RE = re.compile('\s(\d+\.*\d?\w?)\s')

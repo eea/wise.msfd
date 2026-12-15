@@ -74,6 +74,26 @@ def setup_document_styles(document):
     )
 
 
+def _odt_cell_value(val):
+    """Convert a table cell value to an odt cell value"""
+
+    if not val:
+        return u""
+
+    if isinstance(val, (datetime.date, datetime.datetime)):
+        return val.strftime('%Y %b %d')
+
+    if isinstance(val, (six.string_types, six.text_type, int, float)):
+        return val
+
+    # In assessment summary table score is a tuple (conclusion, color)
+    if isinstance(val, tuple):
+        return val[0]
+
+    # ItemList type
+    return ', '.join(val.rows)
+
+
 def create_table(document, data, headers=None, style=None):
     table = odf_create_table(u"Table")
 
@@ -84,35 +104,49 @@ def create_table(document, data, headers=None, style=None):
 
     for indx, row in enumerate(data):
         odt_row = odf_create_row()
-
-        values = []
-        for val in row:
-            if not val:
-                values.append(u"")
-                continue
-
-            if isinstance(val, (datetime.date, datetime.datetime)):
-                values.append(val.strftime('%Y %b %d'))
-                continue
-
-            if isinstance(val, (six.string_types, six.text_type, int, float)):
-                values.append(val)
-                continue
-
-            # In assessment summary table score is a tuple (conclusion, color)
-            if isinstance(val, tuple):
-                values.append(val[0])
-                continue
-
-            # ItemList type
-            values.append(', '.join(val.rows))
-
+        values = [_odt_cell_value(val) for val in row]
         odt_row.set_values(values)
         table.set_row(indx + 1, odt_row)
 
     apply_table_cell_base_style(document, table)
 
     return table
+
+
+def _summary_row_values(row):
+    """Return the plain values of an assessment summary table row"""
+
+    values = []
+    for val in row:
+        if not val:
+            values.append(u"")
+
+        if isinstance(val, (six.string_types, six.text_type, int, float)):
+            values.append(val)
+
+        # In assessment summary table score is a tuple (conclusion, color)
+        if isinstance(val, tuple):
+            values.append(val[0])
+
+    return values
+
+
+def _color_summary_row(odt_row, row):
+    """Color the cells of a summary table row, based on the score"""
+
+    # Color the cell, based on the score
+    for j, cell in enumerate(odt_row.traverse()):
+        # first column from row gets base cell style
+        if j == 0:
+            cell.set_style(STYLES[TABLE_CELL_BASE])
+            odt_row.set_cell(x=cell.x, cell=cell)
+            continue
+
+        color_val = row[j][1]
+        colored_style = "{}{}".format(TABLE_CELL_AS_VALUE, color_val)
+        # other rows need too be colored
+        cell.set_style(STYLES[colored_style])
+        odt_row.set_cell(x=cell.x, cell=cell)
 
 
 def create_table_summary(document, data, headers=None, style=None):
@@ -131,35 +165,8 @@ def create_table_summary(document, data, headers=None, style=None):
 
     for indx, row in enumerate(data):
         odt_row = odf_create_row()
-
-        values = []
-        for val in row:
-            if not val:
-                values.append(u"")
-
-            if isinstance(val, (six.string_types, six.text_type, int, float)):
-                values.append(val)
-
-            # In assessment summary table score is a tuple (conclusion, color)
-            if isinstance(val, tuple):
-                values.append(val[0])
-
-        odt_row.set_values(values)
-
-        # Color the cell, based on the score
-        for j, cell in enumerate(odt_row.traverse()):
-            # first column from row gets base cell style
-            if j == 0:
-                cell.set_style(STYLES[TABLE_CELL_BASE])
-                odt_row.set_cell(x=cell.x, cell=cell)
-                continue
-
-            color_val = row[j][1]
-            colored_style = "{}{}".format(TABLE_CELL_AS_VALUE, color_val)
-            # other rows need too be colored
-            cell.set_style(STYLES[colored_style])
-            odt_row.set_cell(x=cell.x, cell=cell)
-
+        odt_row.set_values(_summary_row_values(row))
+        _color_summary_row(odt_row, row)
         table.set_row(indx + 1, odt_row)
 
     # apply_table_cell_base_style(document, table)

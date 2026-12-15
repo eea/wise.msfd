@@ -5,6 +5,8 @@ pipeline {
         GIT_NAME = "wise.msfd"
         GIT_HISTORYFILE = "CHANGES.rst"
         SONARQUBE_TAGS = "water.eea.europa.eu-marine,demo-wise.02pre.eea.europa.eu-marine,water.europa.eu-marine,demo-wise.02pre.eea.europa.eu-msfd,water.europa.eu-msfd"
+        // auto-generated SQLAlchemy models and vendored third-party JS
+        SONARQUBE_EXCLUSIONS = "src/wise/msfd/sql.py,src/wise/msfd/sql2018.py,src/wise/msfd/sql2024.py,src/wise/msfd/static/wise/src/js/lz-string.js,src/wise/msfd/wisetheme/browser/resources/plone.app.jquerytools.form.nonrequire.js,src/wise/msfd/wisetheme/search/config/webpack.config.js"
         // LINK_FREETDS_STATICALLY = "YES"
         // LINK_OPENSSL = "YES"
         // LINK_KRB5 = "YES"
@@ -154,7 +156,7 @@ pipeline {
             withSonarQubeEnv('Sonarqube') {
                 // sh '''sed -i "s|/plone/instance/src/$GIT_NAME|$(pwd)|g" coverage.xml'''
                 // sh '''find xunit-functional -type f -exec mv {} xunit-reports/ ";"'''
-                sh "export PATH=$PATH:${scannerHome}/bin:${nodeJS}/bin; sonar-scanner -Dsonar.python.xunit.skipDetails=true -Dsonar.python.xunit.reportPath=xunit-reports/*.xml -Dsonar.python.coverage.reportPath=coverage.xml -Dsonar.sources=./src  -Dsonar.projectKey=\"${GIT_NAME}\" -Dsonar.projectName=\"${GIT_NAME}\" -Dsonar.branch.name=\"${BRANCH_NAME}\""
+                sh "export PATH=$PATH:${scannerHome}/bin:${nodeJS}/bin; sonar-scanner -Dsonar.python.xunit.skipDetails=true -Dsonar.python.xunit.reportPath=xunit-reports/*.xml -Dsonar.python.coverage.reportPath=coverage.xml -Dsonar.sources=./src -Dsonar.exclusions=\"${SONARQUBE_EXCLUSIONS}\" -Dsonar.projectKey=\"${GIT_NAME}\" -Dsonar.projectName=\"${GIT_NAME}\" -Dsonar.branch.name=\"${BRANCH_NAME}\""
                 sh '''try=2; while [ \$try -gt 0 ]; do curl -s -XPOST -u "${SONAR_AUTH_TOKEN}:" "${SONAR_HOST_URL}api/project_tags/set?project=${GIT_NAME}&tags=${SONARQUBE_TAGS}" > set_tags_result; if [ \$(grep -ic error set_tags_result ) -eq 0 ]; then try=0; else cat set_tags_result; echo "... Will retry"; sleep 60; try=\$(( \$try - 1 )); fi; done'''
             }
           }

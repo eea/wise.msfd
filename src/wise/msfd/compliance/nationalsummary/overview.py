@@ -39,6 +39,39 @@ logger = logging.getLogger('wise.msfd')
 SECTIONS = []
 
 
+def _iter_feature_pressures(features_rep, features_needed, general_pressures):
+    """Yield the reported pressures of each feature of each theme.
+
+    We iterate on all pressures 'Non-indigenous species',
+    'Microbial pathogens' etc. and check if the pressure was reported for
+    the current descriptor and feature.
+    """
+
+    for theme, features_for_theme in features_needed:
+        theme_features = set(features_for_theme)
+
+        # These pressures apply to all themes and features
+        general_pressures_reported = list(
+            general_pressures.intersection(features_rep)
+        )
+
+        for feature in features_for_theme:
+            if feature.endswith('All'):
+                continue
+
+            # if pressure is ending with 'All' it applies to all
+            # features in the current theme
+            pressures = [i for i in list(features_rep.intersection(
+                theme_features
+            )) if i.endswith('All') or i == feature]
+
+            pressures.extend(general_pressures_reported)
+
+            yield pressures
+
+
+
+
 def register_section(klass):
     SECTIONS.append(klass)
 
@@ -388,35 +421,20 @@ class UsesHumanActivities(PressuresTableBase):
                 #     continue
 
                 features_rep = data.get(activ_feat, set())
-                descriptor_data = []
 
-                # we iterate on all pressures 'Non-indigenous species',
-                # 'Microbial pathogens' etc. and check if the pressures
-                # was reported for the current descriptor and feature
-                for theme, features_for_theme in self.features_needed:
-                    for feature in features_for_theme:
-                        if feature.endswith('All'):
-                            continue
+                # These pressures apply to all themes and features
+                # general_pressures_reported = list(
+                #     general_pressures.intersection(features_rep)
+                # )
 
-                        # if pressure is ending with 'All' it applies to all
-                        # features in the current theme
-                        pressures = [i for i in list(features_rep.intersection(
-                            set(features_for_theme))
-                        ) if i.endswith('All') or i == feature]
-
-                        # These pressures apply to all themes and features
-                        # general_pressures_reported = list(
-                        #     general_pressures.intersection(features_rep)
-                        # )
-
-                        # pressures.extend(general_pressures_reported)
-
-                        pressures = [
-                            ItemLabel(x, self.get_feature_short_name(x))
-                            for x in pressures
-                        ]
-
-                        descriptor_data.append(ItemListOverview(pressures))
+                descriptor_data = [
+                    ItemListOverview([
+                        ItemLabel(x, self.get_feature_short_name(x))
+                        for x in pressures
+                    ])
+                    for pressures in _iter_feature_pressures(
+                        features_rep, self.features_needed, set())
+                ]
 
                 descriptor_type_data.append((get_label(activ_feat, 'features'),
                                              descriptor_data))
@@ -445,35 +463,14 @@ class PressureTableMarineEnv(PressuresTableBase):
 
             for descriptor in descriptors:
                 features_rep = data[descriptor]
-                descriptor_data = []
-
-                # we iterate on all pressures 'Non-indigenous species',
-                # 'Microbial pathogens' etc. and check if the pressures
-                # was reported for the current descriptor and feature
-                for theme, features_for_theme in self.features_needed:
-                    for feature in features_for_theme:
-                        if feature.endswith('All'):
-                            continue
-
-                        # if pressure is ending with 'All' it applies to all
-                        # features in the current theme
-                        pressures = [i for i in list(features_rep.intersection(
-                            set(features_for_theme))
-                        ) if i.endswith('All') or i == feature]
-
-                        # These pressures apply to all themes and features
-                        general_pressures_reported = list(
-                            general_pressures.intersection(features_rep)
-                        )
-
-                        pressures.extend(general_pressures_reported)
-
-                        pressures = [
-                            ItemLabel(x, self.get_feature_short_name(x))
-                            for x in pressures
-                        ]
-
-                        descriptor_data.append(ItemListOverview(pressures))
+                descriptor_data = [
+                    ItemListOverview([
+                        ItemLabel(x, self.get_feature_short_name(x))
+                        for x in pressures
+                    ])
+                    for pressures in _iter_feature_pressures(
+                        features_rep, self.features_needed, general_pressures)
+                ]
 
                 descriptor_type_data.append((
                     self.get_descriptor_title(descriptor), descriptor_data))
@@ -607,37 +604,16 @@ class EnvironmentalTargetsTable(PressuresTableBase):
 
             for descriptor in descriptors:
                 features_rep = pressures_data[descriptor]
-                descriptor_data = []
-
-                # we iterate on all pressures 'Non-indigenous species',
-                # 'Microbial pathogens' etc. and check if the pressures
-                # was reported for the current descriptor and feature
-                for theme, features_for_theme in self.features_needed:
-                    for feature in features_for_theme:
-                        if feature.endswith('All'):
-                            continue
-
-                        # if pressure is ending with 'All' it applies to all
-                        # features in the current theme
-                        pressures = [i for i in list(features_rep.intersection(
-                            set(features_for_theme))
-                        ) if i.endswith('All') or i == feature]
-
-                        # These pressures apply to all themes and features
-                        general_pressures_reported = list(
-                            general_pressures.intersection(features_rep)
-                        )
-
-                        pressures.extend(general_pressures_reported)
-
-                        targets = set(sorted([
-                            ItemLabel(get_label(p, 'targets'), p)
-                            for press in pressures
-                            for p in
-                            env_targets_data['-'.join((descriptor, press))]
-                        ]))
-
-                        descriptor_data.append(ItemListOverview(targets))
+                descriptor_data = [
+                    ItemListOverview(set(sorted([
+                        ItemLabel(get_label(p, 'targets'), p)
+                        for press in pressures
+                        for p in env_targets_data[
+                            '-'.join((descriptor, press))]
+                    ])))
+                    for pressures in _iter_feature_pressures(
+                        features_rep, self.features_needed, general_pressures)
+                ]
 
                 descriptor_type_data.append((
                     self.get_descriptor_title(descriptor), descriptor_data))
@@ -683,49 +659,13 @@ class ProgrammesOfMeasures(EnvironmentalTargetsTable):
 
             for descriptor in descriptors:
                 features_rep = pressures_data[descriptor]
-                descriptor_data = []
-
-                # we iterate on all pressures 'Non-indigenous species',
-                # 'Microbial pathogens' etc. and check if the pressures
-                # was reported for the current descriptor and feature
-                for theme, features_for_theme in self.features_needed:
-                    for feature in features_for_theme:
-                        if feature.endswith('All'):
-                            continue
-
-                        # if pressure is ending with 'All' it applies to all
-                        # features in the current theme
-                        pressures = [i for i in list(features_rep.intersection(
-                            set(features_for_theme))
-                        ) if i.endswith('All') or i == feature]
-
-                        # These pressures apply to all themes and features
-                        general_pressures_reported = list(
-                            general_pressures.intersection(features_rep)
-                        )
-
-                        pressures.extend(general_pressures_reported)
-
-                        targets = set(sorted([
-                            p
-                            for press in pressures
-                            for p in
-                            env_targets_data['-'.join((descriptor, press))]
-                        ]))
-
-                        # get the measures related to targets
-                        measures = [
-                            r.Measures.split(',')
-                            for r in measures_data
-                            if r.TargetCode in targets
-                        ]
-                        measures_flat = set([
-                            measure
-                            for sublist in measures
-                            for measure in sublist
-                        ])
-
-                        descriptor_data.append(ItemListOverview(measures_flat))
+                descriptor_data = [
+                    ItemListOverview(self._related_measures(
+                        pressures, descriptor, env_targets_data,
+                        measures_data))
+                    for pressures in _iter_feature_pressures(
+                        features_rep, self.features_needed, general_pressures)
+                ]
 
                 descriptor_type_data.append((
                     self.get_descriptor_title(descriptor), descriptor_data))
@@ -733,6 +673,29 @@ class ProgrammesOfMeasures(EnvironmentalTargetsTable):
             out.append((descr_type, descriptor_type_data))
 
         return out
+
+    def _related_measures(self, pressures, descriptor, env_targets_data,
+                          measures_data):
+        """Return the measure codes related to the pressures' targets"""
+
+        targets = set(sorted([
+            p
+            for press in pressures
+            for p in env_targets_data['-'.join((descriptor, press))]
+        ]))
+
+        # get the measures related to targets
+        measures = [
+            r.Measures.split(',')
+            for r in measures_data
+            if r.TargetCode in targets
+        ]
+
+        return set([
+            measure
+            for sublist in measures
+            for measure in sublist
+        ])
 
 
 @register_section

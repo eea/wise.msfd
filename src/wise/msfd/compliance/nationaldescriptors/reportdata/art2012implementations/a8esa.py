@@ -651,25 +651,29 @@ class Article8ESA(BaseArticle2012):
 
         return self.template()
 
+    def _translate_row(self, row, translatables, seen):
+        """Retrieve translations for the translatable values of a row"""
+
+        if not row or row.title not in translatables:
+            return
+
+        for value in row.raw_values:
+            if not isinstance(value, six.string_types):
+                continue
+
+            if value in seen:
+                continue
+
+            retrieve_translation(self.country_code, value)
+            seen.add(value)
+
     def auto_translate(self):
         self.setup_data()
         translatables = self.context.TRANSLATABLES
         seen = set()
 
-        for table in self.rows.items():
-            muid, table_data = table
-
+        for muid, table_data in self.rows.items():
             for row in table_data:
-                if not row:
-                    continue
-                if row.title not in translatables:
-                    continue
-
-                for value in row.raw_values:
-                    if not isinstance(value, six.string_types):
-                        continue
-                    if value not in seen:
-                        retrieve_translation(self.country_code, value)
-                        seen.add(value)
+                self._translate_row(row, translatables, seen)
 
         return ''

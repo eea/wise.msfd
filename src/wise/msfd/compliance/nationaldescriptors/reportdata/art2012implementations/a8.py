@@ -671,6 +671,122 @@ class Article8(BaseArticle2012):
       which we generate a table column.
     """
 
+    def _report_tag(self, root_tags):
+        """Return the (ReportTag class, article) of an article 8 report"""
+
+        # basic algorthim to detect what type of report it is
+        if 'Nutrients' in root_tags:
+            return ReportTag8b, 'Art8b'
+
+        if 'FunctionalGroupFeatures' in root_tags:
+            return ReportTag8a, 'Art8a'
+
+        return None, self.article
+
+    def _parse_report_node(self, ReportTag, node):
+        """Return the report of an xml node, or None if it is not valid"""
+
+        try:
+            return ReportTag(node, NSMAP)
+        except Exception:
+            # There are some cases when an empty node is reported
+            # and the ReportTag class cannot be initialized because
+            # MarineUnitID element is not present in the node
+            # see ../fi/bal/d5/art8/@@view-report-data-2012
+            # search for node MicrobialPathogens
+            return None
+
+    def _collect_reports(self, xp, root_tags, ReportTag, report_map):
+        """Collect the reports of the report tags into the report map"""
+
+        for name in root_tags:
+            nodes = xp('//w:' + name)
+
+            for node in nodes:
+                rep = self._parse_report_node(ReportTag, node)
+
+                if rep is None:
+                    continue
+
+                # TODO for D7(maybe for other descriptors too)
+                # find a way to match the node with the descriptor
+                # because all reported criterias and indicators are GESOther
+
+                if rep.matches_descriptor(self.descriptor):
+                    report_map[rep.marine_unit_id].append(rep)
+
+    def _rows_for_report(self, report, ges_crits):
+        """Return the rows of one reported assessment"""
+
+        rows = []
+        cols = report.columns(ges_crits)
+
+        for col in cols:
+            for name in col.keys():
+                values = [
+                    inner[name]
+                    for inner in cols
+                ]
+                translated_values = [
+                    self.context.translate_value(
+                        name, v, self.country_code
+                    )
+                    for v in values
+                ]
+                rows.append(RawRow(name, translated_values, values))
+
+            break       # only need the "first" row, for headers
+
+        return rows
+
+    def _report_data_rows(self, report_map, _xml_muids, ges_crits):
+        """Return the report rows of each marine unit id"""
+
+        report_data = {}
+
+        # TODO: use reported list of muids per country,from database
+        for muid in _xml_muids:
+            if muid not in report_map:
+                logger.warning("MarineUnitID not reported: %s, %s, Article 8",
+                               muid, self.descriptor)
+                report_data[muid] = []
+
+                continue
+
+            m_reps = report_map[muid]
+
+            if len(m_reps) > 1:
+                logger.warning("Multiple report tags for this "
+                               "marine unit id: %r", m_reps)
+
+            rows = []
+
+            for report in m_reps:
+                # if i > 0:       # add a splitter row, to separate reports
+                #     rows.append(Row('', ''))
+                rows.extend(self._rows_for_report(report, ges_crits))
+
+            report_data[muid] = rows
+
+        return report_data
+
+    def _labeled_report_data(self, report_data):
+        """Return the report data keyed by marine reporting unit labels"""
+
+        res = {}
+
+        muids = {m.id: m for m in self.muids}
+
+        for mid, v in report_data.items():
+            mlabel = muids.get(mid)
+            if mlabel is None:
+                logger.warning("Report for non-defined muids: %s", mid)
+                mid = six.text_type(mid)
+                mlabel = MarineReportingUnit(mid, mid)
+            res[mlabel] = v
+
+        return res
+
     def setup_data(self):
         filename = self.context.get_report_filename()
 
@@ -705,18 +821,7 @@ class Article8(BaseArticle2012):
 
             root_tags = get_report_tags(root)
 
-            ReportTag = None
-
-            # basic algorthim to detect what type of report it is
-            article = self.article
-
-            if 'Nutrients' in root_tags:
-                ReportTag = ReportTag8b
-                article = 'Art8b'
-
-            elif 'FunctionalGroupFeatures' in root_tags:
-                ReportTag = ReportTag8a
-                article = 'Art8a'
+            ReportTag, article = self._report_tag(root_tags)
 
             if ReportTag is None:
                 logger.warning("Unhandled report type?")
@@ -729,92 +834,33 @@ class Article8(BaseArticle2012):
                 .get_translatable_fields()
             self.context.TRANSLATABLES.extend(fields)
 
-            for name in root_tags:
-                nodes = xp('//w:' + name)
-
-                for node in nodes:
-                    try:
-                        rep = ReportTag(node, NSMAP)
-                    except Exception:
-                        # There are some cases when an empty node is reported
-                        # and the ReportTag class cannot be initialized because
-                        # MarineUnitID element is not present in the node
-                        # see ../fi/bal/d5/art8/@@view-report-data-2012
-                        # search for node MicrobialPathogens
-                        continue
-                        import pdb
-                        pdb.set_trace()
-
-                    # TODO for D7(maybe for other descriptors too)
-                    # find a way to match the node with the descriptor
-                    # because all reported criterias and indicators are GESOther
-
-                    if rep.matches_descriptor(self.descriptor):
-                        report_map[rep.marine_unit_id].append(rep)
+            self._collect_reports(xp, root_tags, ReportTag, report_map)
 
         descriptor = get_descriptor(self.descriptor)
         ges_crits = [descriptor] + list(descriptor.criterions)
 
         # a bit confusing code, we have multiple sets of rows, grouped in
         # report_data under the marine unit id key.
-        report_data = {}
-
-        # TODO: use reported list of muids per country,from database
-        for muid in _xml_muids:
-            if muid not in report_map:
-                logger.warning("MarineUnitID not reported: %s, %s, Article 8",
-                               muid, self.descriptor)
-                report_data[muid] = []
-
-                continue
-
-            m_reps = report_map[muid]
-
-            if len(m_reps) > 1:
-                logger.warning("Multiple report tags for this "
-                               "marine unit id: %r", m_reps)
-
-            rows = []
-
-            for i, report in enumerate(m_reps):
-
-                # if i > 0:       # add a splitter row, to separate reports
-                #     rows.append(Row('', ''))
-                cols = report.columns(ges_crits)
-
-                for col in cols:
-                    for name in col.keys():
-                        values = []
-
-                        for inner in cols:
-                            values.append(inner[name])
-                        translated_values = [
-                            self.context.translate_value(
-                                name, v, self.country_code
-                            )
-                            for v in values
-                        ]
-                        row = RawRow(name, translated_values, values)
-                        rows.append(row)
-
-                    break       # only need the "first" row, for headers
-
-            report_data[muid] = rows
-
-        res = {}
-
-        muids = {m.id: m for m in self.muids}
-
-        for mid, v in report_data.items():
-            mlabel = muids.get(mid)
-            if mlabel is None:
-                logger.warning("Report for non-defined muids: %s", mid)
-                mid = six.text_type(mid)
-                mlabel = MarineReportingUnit(mid, mid)
-            res[mlabel] = v
+        report_data = self._report_data_rows(report_map, _xml_muids, ges_crits)
 
         # self.muids = sorted(res.keys())
-        self.rows = res
+        self.rows = self._labeled_report_data(report_data)
+
+    def _translate_row(self, row, translatables, seen):
+        """Retrieve translations for the translatable values of a row"""
+
+        if not row or row.title not in translatables:
+            return
+
+        for value in row.raw_values:
+            if not isinstance(value, six.string_types):
+                continue
+
+            if value in seen:
+                continue
+
+            retrieve_translation(self.country_code, value)
+            seen.add(value)
 
     def __call__(self):
         self.setup_data()
@@ -826,20 +872,8 @@ class Article8(BaseArticle2012):
         translatables = self.context.TRANSLATABLES
         seen = set()
 
-        for table in self.rows.items():
-            muid, table_data = table
-
+        for muid, table_data in self.rows.items():
             for row in table_data:
-                if not row:
-                    continue
-                if row.title not in translatables:
-                    continue
-
-                for value in row.raw_values:
-                    if not isinstance(value, six.string_types):
-                        continue
-                    if value not in seen:
-                        retrieve_translation(self.country_code, value)
-                        seen.add(value)
+                self._translate_row(row, translatables, seen)
 
         return ''

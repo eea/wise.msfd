@@ -57,6 +57,7 @@ from .utils import (
     ReportingInformation2018)
 
 NO_REGION = "No region"
+INVERSE_FIELDS = ("MarineReportingUnit",)
 PT_REPORT_DATA_SECONDARY_2018_PT = "../pt/report-data-secondary-2018.pt"
 TO_BE_COMPLETED = "To be completed..."
 PT_REPORT_DATA_MULTIPLE_MUID_PT = "../pt/report-data-multiple-muid.pt"
@@ -646,99 +647,127 @@ The data is retrieved from the MSFD2018_production.V_ART8_ESA_2018 database view
 
     @db.use_db_session("2018")
     @timeit
+    def _setup_split_mru(self, data):
+        """Select the muids used when splitting large reports by mru"""
+
+        if not self.muids:
+            return
+
+        if getattr(self, "focus_muid", None) is None:
+            self.focus_muid = self.muids[0].name
+
+        self.focus_muids = self._get_muids_from_data(data)
+
+    def _art8_data_by_mru(self, data):
+        order = self._get_order_cols_Art8(self.descriptor)
+        data = consolidate_singlevalue_to_list(
+            data,
+            "IndicatorCode",
+            order,
+        )
+
+        return group_by_mru(data)
+
+    def _art8esa_data_by_mru(self, data):
+        order = ("MarineReportingUnit",)
+        data_by_mru = consolidate_singlevalue_to_list(
+            data,
+            "MarineReportingUnit",
+            order,
+        )
+
+        if not data_by_mru:
+            return {}
+
+        data_by_region = defaultdict(list)
+
+        # group data by region, also filter items without
+        # CostDegradation or UsesActivities data
+        for item in data_by_mru:
+            is_needed = has_cost_uses_data(item)
+
+            if not is_needed:
+                continue
+
+            region = item.Region
+            region_name = REGIONS[region]
+            data_by_region[region_name].append(item)
+
+        return data_by_region
+
+    def _single_table_by_mru(self, data, fieldname, order=None):
+        """Consolidate the data into a single, mru-less table"""
+
+        data_by_mru = consolidate_singlevalue_to_list(
+            data, fieldname, order)
+
+        if data_by_mru:
+            return {"": data_by_mru}
+
+        return {}
+
+    def _art11_data_by_mru(self, data):
+        order = ORDER_COLS_ART11
+        data_by_mru = consolidate_singlevalue_to_list(
+            data, "Element", order)
+
+        if data_by_mru:
+            return {"": data_by_mru}
+
+        if not self.is_side_by_side:
+            return None
+
+        return {"": []}
+
+    def _data_by_mru(self, data):
+        """Return the report data grouped by marine reporting unit"""
+
+        article = self.article
+
+        if article in ("Art8", "Art8-2024"):
+            return self._art8_data_by_mru(data)
+
+        if article == "Art8esa":
+            return self._art8esa_data_by_mru(data)
+
+        if article in ("Art10", "Art10-2024"):
+            # data_by_mru = group_by_mru(data)
+            order = self._get_order_cols_Art10()
+
+            return self._single_table_by_mru(
+                data, "MarineReportingUnit", order)
+
+        if article in ("Art9", "Art9-2024"):
+            return self._single_table_by_mru(data, "MarineReportingUnit")
+
+        if article == "Art11":
+            return self._art11_data_by_mru(data)
+
+        if article in ("Art13", "Art14"):
+            # data_by_mru = consolidate_singlevalue_to_list(
+            #     data, 'MarineReportingUnit'
+            # )
+            if data:
+                return {"": data}
+
+            return {}
+
+        return {}
+
     def get_data_from_db(self):
         data = self.get_data_from_view(self.article)
         data = [Proxy2018(row, self) for row in data]
 
         if self.request.form.get("split-mru") and (len(data) > 2000):
-            if self.muids:
-                if getattr(self, "focus_muid", None) is None:
-                    self.focus_muid = self.muids[0].name
+            self._setup_split_mru(data)
 
-                self.focus_muids = self._get_muids_from_data(data)
+        data_by_mru = self._data_by_mru(data)
 
-        if self.article in ("Art8", "Art8-2024"):
-            order = self._get_order_cols_Art8(self.descriptor)
-            data = consolidate_singlevalue_to_list(
-                data,
-                "IndicatorCode",
-                order,
-            )
-
-            data_by_mru = group_by_mru(data)
-
-        if self.article == "Art8esa":
-            order = ("MarineReportingUnit",)
-            data_by_mru = consolidate_singlevalue_to_list(
-                data,
-                "MarineReportingUnit",
-                order,
-            )
-
-            if data_by_mru:
-                data_by_region = defaultdict(list)
-
-                # group data by region, also filter items without
-                # CostDegradation or UsesActivities data
-                for item in data_by_mru:
-                    is_needed = has_cost_uses_data(item)
-
-                    if not is_needed:
-                        continue
-
-                    region = item.Region
-                    region_name = REGIONS[region]
-                    data_by_region[region_name].append(item)
-
-                data_by_mru = data_by_region
-            else:
-                data_by_mru = {}
-
-        if self.article in ("Art10", "Art10-2024"):
-            # data_by_mru = group_by_mru(data)
-            order = self._get_order_cols_Art10()
-            data_by_mru = consolidate_singlevalue_to_list(
-                data, "MarineReportingUnit", order
-            )
-            if data_by_mru:
-                data_by_mru = {"": data_by_mru}
-            else:
-                data_by_mru = {}
-
-        if self.article in ("Art9", "Art9-2024"):
-            data_by_mru = consolidate_singlevalue_to_list(
-                data, "MarineReportingUnit")
-            if data_by_mru:
-                data_by_mru = {"": data_by_mru}
-            else:
-                data_by_mru = {}
+        if data_by_mru is None:
+            return []
 
         if self.article == "Art9":
             insert_missing_criterions(data_by_mru, self.descriptor_obj)
-
-        if self.article == "Art11":
-            order = ORDER_COLS_ART11
-            data_by_mru = consolidate_singlevalue_to_list(
-                data, "Element", order)
-
-            if data_by_mru:
-                data_by_mru = {"": data_by_mru}
-            else:
-                if not self.is_side_by_side:
-                    return []
-
-                data_by_mru = {"": []}
-
-        if self.article in ("Art13", "Art14"):
-            # data_by_mru = consolidate_singlevalue_to_list(
-            #     data, 'MarineReportingUnit'
-            # )
-            data_by_mru = data
-
-            if data_by_mru:
-                data_by_mru = {"": data_by_mru}
-            else:
-                data_by_mru = {}
 
         res = []
         fields = self.get_report_definition()
@@ -897,12 +926,67 @@ The data is retrieved from the MSFD2018_production.V_ART8_ESA_2018 database view
 
         return template(data=data, report_header=report_header)
 
+    def _xls_item_title(self, item, label_name):
+        """Return the display title of an ItemList value item"""
+
+        item_title = item
+
+        if hasattr(item, "name"):
+            item_title = item.name
+
+        if label_name in INVERSE_FIELDS:
+            item_title = item.title
+
+        return item_title
+
+    def _xls_list_value(self, v, label_name):
+        """Return the comma separated printable value of an ItemList cell"""
+
+        values = []
+
+        for item in v.rows:
+            item_title = self._xls_item_title(item, label_name)
+            trnsl = get_translated(item_title, self.country_code)
+            values.append(trnsl or item_title)
+
+        return ", ".join(values)
+
+    def _xls_cell_value(self, v, label_name):
+        """Return the printable value of a report data cell"""
+
+        if hasattr(v, "rows") and v.rows:
+            return self._xls_list_value(v, label_name)
+
+        if hasattr(v, "name") and v.name:
+            val = v.name
+
+            if label_name in INVERSE_FIELDS:
+                val = v.title
+
+            v = val
+
+        v = v and text_type(v) or ""
+
+        return get_translated(v, self.country_code) or v
+
+    def _write_xls_row(self, worksheet, i, row_label, row_values):
+        """Write one report data row to a worksheet"""
+
+        worksheet.write(i, 0, row_label.title)
+        label_name = row_label.name
+
+        for j, v in enumerate(row_values):
+            try:
+                transl = self._xls_cell_value(v, label_name)
+            except Exception:
+                transl = ""
+
+            worksheet.write(i, j + 1, transl or "")
+
     def data_to_xls(self, data):
         # Create a workbook and add a worksheet.
         out = BytesIO()
         workbook = xlsxwriter.Workbook(out, {"in_memory": True})
-
-        inverse_fields = ("MarineReportingUnit",)
 
         for index, (wtitle, wdata) in enumerate(data):
             _wtitle = "{}_{}".format(index + 1, text_type(wtitle)[:28])
@@ -911,46 +995,7 @@ The data is retrieved from the MSFD2018_production.V_ART8_ESA_2018 database view
             worksheet = workbook.add_worksheet(_wtitle)
 
             for i, (row_label, row_values) in enumerate(wdata):
-                worksheet.write(i, 0, row_label.title)
-                label_name = row_label.name
-
-                for j, v in enumerate(row_values):
-                    try:
-                        if hasattr(v, "rows") and v.rows:
-                            values = []
-
-                            for item in v.rows:
-                                item_title = item
-
-                                if hasattr(item, "name"):
-                                    item_title = item.name
-
-                                if label_name in inverse_fields:
-                                    item_title = item.title
-
-                                trnsl = get_translated(
-                                    item_title, self.country_code)
-                                trnsl = trnsl or item_title
-                                values.append(trnsl)
-
-                            transl = ", ".join(values)
-                        else:
-                            if hasattr(v, "name") and v.name:
-                                val = v.name
-
-                                if label_name in inverse_fields:
-                                    val = v.title
-
-                                v = val
-
-                            v = v and text_type(v) or ""
-                            transl = get_translated(v, self.country_code) or v
-
-                        worksheet.write(i, j + 1, transl or "")
-                    except Exception:
-                        import pdb
-
-                        pdb.set_trace()
+                self._write_xls_row(worksheet, i, row_label, row_values)
 
         workbook.close()
         out.seek(0)
@@ -983,25 +1028,35 @@ The data is retrieved from the MSFD2018_production.V_ART8_ESA_2018 database view
 
         return url
 
+    def _translate_row(self, field, cells, seen):
+        """Retrieve translations for the translatable cells of a row"""
+
+        if field.name not in self.TRANSLATABLES:
+            return
+
+        for value in cells:
+            if value in seen:
+                continue
+
+            retrieve_translation(self.country_code, value)
+            seen.add(value)
+
+    def _translate_data(self, data):
+        """Retrieve translations for all the translatable report values"""
+
+        # report_def = REPORT_DEFS[self.year][self.article]
+        # translatables = report_def.get_translatable_fields()
+        seen = set()
+
+        for muid, table_data in data:
+            for field, cells in table_data:
+                self._translate_row(field, cells, seen)
+
     def auto_translate(self, data=None):
         if not data:
             data = self.get_report_data()
 
-        # report_def = REPORT_DEFS[self.year][self.article]
-        # translatables = report_def.get_translatable_fields()
-        translatables = self.TRANSLATABLES
-        seen = set()
-
-        for table in data:
-            muid, table_data = table
-
-            for row in table_data:
-                field, cells = row
-                if field.name in translatables:
-                    for value in cells:
-                        if value not in seen:
-                            retrieve_translation(self.country_code, value)
-                            seen.add(value)
+        self._translate_data(data)
 
         messages = IStatusMessage(self.request)
         messages.add(

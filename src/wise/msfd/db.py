@@ -395,22 +395,17 @@ def get_marine_unit_ids(**data):
 
 
 # @cache(db_result_key)
-def get_collapsed_item(mapper_class, klass_join, order_field, collapses,
-                       *conditions, **kwargs):
-    """ Group items
-    """
-    page = kwargs.get('page', 0)
-    mc_join_cols = kwargs.get('mc_join_cols', [])
-    sess = session()
+def _collapsed_columns(mapper_class, collapses):
+    """Return the mapper columns that are not part of the collapsed fields"""
 
-    order_field = getattr(mapper_class, order_field)
-    cols = []
     blacklist = []
 
     for d in collapses:
         for k, v in d.items():
             blacklist.append(k)
             blacklist.extend(v)
+
+    cols = []
 
     for name, var in vars(mapper_class).items():
         if name in blacklist:
@@ -428,6 +423,41 @@ def get_collapsed_item(mapper_class, klass_join, order_field, collapses,
             continue
 
         cols.append(name)
+
+    return cols
+
+
+def _collapsed_extra_data(sess, mapper_class, collapses,
+                          collapse_conditions):
+    """Return the collapsed extra data, or None on database errors"""
+
+    extra_data = {}
+
+    try:
+        for d in collapses:
+            for k, cs in d.items():
+                cols = [k] + cs
+                c_cols = [getattr(mapper_class, c) for c in cols]
+                q = sess.query(*c_cols).filter(*collapse_conditions)
+                extra_data[k] = group_query(q, k)
+    except Exception:
+        sess.rollback()
+        logger.exception(MSFD_DATABASE_IS_TIMED_OUT)
+        return None
+
+    return extra_data
+
+
+def get_collapsed_item(mapper_class, klass_join, order_field, collapses,
+                       *conditions, **kwargs):
+    """ Group items
+    """
+    page = kwargs.get('page', 0)
+    mc_join_cols = kwargs.get('mc_join_cols', [])
+    sess = session()
+
+    order_field = getattr(mapper_class, order_field)
+    cols = _collapsed_columns(mapper_class, collapses)
 
     mapped_cols_join = [getattr(klass_join, n) for n in mc_join_cols]
     mapped_cols = [getattr(mapper_class, n) for n in cols]
@@ -452,18 +482,10 @@ def get_collapsed_item(mapper_class, klass_join, order_field, collapses,
     # item = mapper_class(**{c: v for c, v in zip(cols, item_values)})
     item = item_values
 
-    extra_data = {}
+    extra_data = _collapsed_extra_data(
+        sess, mapper_class, collapses, collapse_conditions)
 
-    try:
-        for d in collapses:
-            for k, cs in d.items():
-                cols = [k] + cs
-                c_cols = [getattr(mapper_class, c) for c in cols]
-                q = sess.query(*c_cols).filter(*collapse_conditions)
-                extra_data[k] = group_query(q, k)
-    except Exception:
-        sess.rollback()
-        logger.exception(MSFD_DATABASE_IS_TIMED_OUT)
+    if extra_data is None:
         return []
 
     return [total, item, extra_data]

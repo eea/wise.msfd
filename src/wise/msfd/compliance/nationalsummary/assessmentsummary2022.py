@@ -590,33 +590,34 @@ class AssessmentSummary2022View(BaseNatSummaryView):
                     obj, 'saved_assessment_data') else {}
 
                 if (assessment_data):
-                    if obj_title == 'Cross-cutting-2022':
-                        _data = self.setup_data_cross_cutting(assessment_data)
-                        self.data_cross_cutting['All'] = _data
-
-                    elif obj_title == 'Art13-completeness-2022':
-                        _data = self.setup_data_completeness_art13(
-                            assessment_data)
-                        self.data_completeness_art13['All'] = _data
-
-                    elif obj_title == 'Art14-completeness-2022':
-                        _data = self.setup_data_completeness_art14(
-                            assessment_data)
-                        self.data_completeness_art14['All'] = _data
-
-                    elif obj_title == 'Art13':
-                        descr_id = obj.aq_parent.id.upper()
-                        _data = self.setup_data_art13(
-                            assessment_data, descr_id)
-                        self.data_art13[descr_id] = _data
-
-                    elif obj_title == 'Art14':
-                        descr_id = obj.aq_parent.id.upper()
-                        _data = self.setup_data_art14(
-                            assessment_data, descr_id)
-                        self.data_art14[descr_id] = _data
+                    self._setup_object_data(obj, obj_title, assessment_data)
 
                     # res.append(obj)
+
+    def _setup_object_data(self, obj, obj_title, assessment_data):
+        """Dispatch the assessment data of one object to its data holder"""
+
+        if obj_title == 'Cross-cutting-2022':
+            self.data_cross_cutting['All'] = \
+                self.setup_data_cross_cutting(assessment_data)
+
+        elif obj_title == 'Art13-completeness-2022':
+            self.data_completeness_art13['All'] = \
+                self.setup_data_completeness_art13(assessment_data)
+
+        elif obj_title == 'Art14-completeness-2022':
+            self.data_completeness_art14['All'] = \
+                self.setup_data_completeness_art14(assessment_data)
+
+        elif obj_title == 'Art13':
+            descr_id = obj.aq_parent.id.upper()
+            self.data_art13[descr_id] = self.setup_data_art13(
+                assessment_data, descr_id)
+
+        elif obj_title == 'Art14':
+            descr_id = obj.aq_parent.id.upper()
+            self.data_art14[descr_id] = self.setup_data_art14(
+                assessment_data, descr_id)
 
     # def _get_css(self):
     #     return [

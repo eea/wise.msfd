@@ -54,24 +54,31 @@ class ViewAssessmentEditHistory(BaseView, BrowserView):
         res, res.ts = collections.OrderedDict(), []
 
         for record in reversed(list(self.context.saved_assessment_data)):
-            tsr = []
-
-            for field in sorted(record.keys()):
-                if isinstance(record[field], datetime.datetime):
-                    tsr.append(record[field])
-                elif isinstance(record[field], Score):
-                    if field in list(res.keys()):
-                        res[field] += [record[field].conclusion]
-                    else:
-                        res[field] = [record[field].conclusion]
-                elif field in list(res.keys()):
-                    res[field] += [record[field]]
-                else:
-                    res[field] = [record[field]]
-
-            res.ts.append(tsr and max(tsr) or record['assess_date'])
+            res.ts.append(self._report_record(record, res))
 
         return res
+
+    def _report_record(self, record, res):
+        """Add one assessment record to the report, return its timestamp"""
+
+        tsr = []
+
+        for field in sorted(record.keys()):
+            value = record[field]
+
+            if isinstance(value, datetime.datetime):
+                tsr.append(value)
+                continue
+
+            if isinstance(value, Score):
+                value = value.conclusion
+
+            if field in res:
+                res[field] += [value]
+            else:
+                res[field] = [value]
+
+        return tsr and max(tsr) or record['assess_date']
 
     @property
     def title(self):
@@ -162,44 +169,7 @@ class EditAssessmentDataForm(BaseView, EditAssessmentDataFormMain):
         datetime_now = datetime.datetime.now().replace(microsecond=0)
 
         for question in self.questions:
-            elements = question.get_assessed_elements(self.descriptor_obj,
-                                                      muids=self.muids)
-
-            values = []
-            score = None
-
-            if question.use_criteria == 'none':
-                field_name = '{}_{}'.format(self.article, question.id)
-                values.append(data.get(field_name, None))
-
-            for element in elements:
-                field_name = '{}_{}_{}'.format(
-                    self.article, question.id, element.id
-                )
-                values.append(data.get(field_name, None))
-
-            # score is updated if ALL of the fields have been answered
-            if values and None not in values:
-                score = question.calculate_score(
-                    self.descriptor, values, self.country_code)
-
-            name = '{}_{}_Score'.format(self.article, question.id)
-            last_upd = '{}_{}_Last_update'.format(self.article, question.id)
-            logger.info("Set score: %s - %s", name, score)
-            data[name] = score
-
-            last_values = last.get(name, [])
-            last_values = getattr(last_values, 'values', '')
-            score_values = getattr(score, 'values', '')
-
-            if last_values != score_values:
-                data[last_upd] = datetime_now
-
-            # check if _Summary text is changed, and update _Last_update field
-            summary = '{}_{}_Summary'.format(self.article, question.id)
-
-            if last.get(summary, '') != data.get(summary, ''):
-                data[last_upd] = datetime_now
+            self._update_question_score(question, data, last, datetime_now)
 
         last_upd = "{}_assess_summary_last_upd".format(
             self.article
@@ -209,15 +179,7 @@ class EditAssessmentDataForm(BaseView, EditAssessmentDataFormMain):
         if last.get(name, '') != data.get(name, ''):
             data[last_upd] = datetime_now
 
-        overall_score = 0
-
-        for k, v in data.items():
-            if not k.endswith('_Score'):
-                continue
-            else:
-                overall_score += getattr(v, 'weighted_score', 0)
-
-        data['OverallScore'] = overall_score
+        data['OverallScore'] = self._overall_score(data)
 
         try:
             data['assessor'] = user.get_current().getId()
@@ -234,6 +196,257 @@ class EditAssessmentDataForm(BaseView, EditAssessmentDataFormMain):
         self.request.response.setHeader('Content-Type', 'text/html')
 
         return self.request.response.redirect(url)
+
+    def _question_values(self, question, data):
+        """Return the answer values of a question"""
+
+        elements = question.get_assessed_elements(self.descriptor_obj,
+                                                  muids=self.muids)
+        values = []
+
+        if question.use_criteria == 'none':
+            field_name = '{}_{}'.format(self.article, question.id)
+            values.append(data.get(field_name, None))
+
+        for element in elements:
+            field_name = '{}_{}_{}'.format(
+                self.article, question.id, element.id
+            )
+            values.append(data.get(field_name, None))
+
+        return values
+
+    def _update_question_score(self, question, data, last, datetime_now):
+        """Calculate and store the score of a question"""
+
+        values = self._question_values(question, data)
+        score = None
+
+        # score is updated if ALL of the fields have been answered
+        if values and None not in values:
+            score = question.calculate_score(
+                self.descriptor, values, self.country_code)
+
+        name = '{}_{}_Score'.format(self.article, question.id)
+        last_upd = '{}_{}_Last_update'.format(self.article, question.id)
+        logger.info("Set score: %s - %s", name, score)
+        data[name] = score
+
+        last_values = last.get(name, [])
+        last_values = getattr(last_values, 'values', '')
+        score_values = getattr(score, 'values', '')
+
+        if last_values != score_values:
+            data[last_upd] = datetime_now
+
+        # check if _Summary text is changed, and update _Last_update field
+        summary = '{}_{}_Summary'.format(self.article, question.id)
+
+        if last.get(summary, '') != data.get(summary, ''):
+            data[last_upd] = datetime_now
+
+    def _overall_score(self, data):
+        """Return the sum of the weighted scores of the assessment data"""
+
+        overall_score = 0
+
+        for k, v in data.items():
+            if not k.endswith('_Score'):
+                continue
+
+            overall_score += getattr(v, 'weighted_score', 0)
+
+        return overall_score
+
+    def _structure_logic_form(self, assessment_data, assess_date):
+        """Return the form of the POM text report structure and logic"""
+
+        structure_logic_form = EmbeddedForm(self, self.request)
+        structure_logic_form.title = (
+            u"Structure and logic of the POM text report")
+        last_upd = '{}_structure_logic_last_upd'.format(self.article)
+        structure_logic_form._last_update = assessment_data.get(
+            last_upd, assess_date
+        )
+        structure_logic_form._assessor = assessment_data.get(
+            'assessor', '-'
+        )
+        structure_logic_form.subtitle = u''
+        structure_logic_form._disabled = self.read_only_access
+        structure_logic_form._source_info = ''
+        structure_logic_form._question_id = 'Art13StructureAndLogic'
+        asf_fields = []
+
+        _name = '{}_structure'.format(self.article)
+
+        default = assessment_data.get(_name, None)
+        _field = RichText(title='Structure and logic of the POM text report',
+                          __name__=_name, required=False, default=default)
+        asf_fields.append(_field)
+
+        structure_logic_form.fields = Fields(*asf_fields)
+
+        return structure_logic_form
+
+    def _answer_terms(self, question):
+        """Return the vocabulary terms of the answers of a question"""
+
+        return [SimpleTerm(token=i, value=i, title=c)
+                for i, c in enumerate(question.answers)]
+
+    def _all_elements_field(self, question, assessment_data):
+        """Return the answer field used when there are no elements"""
+
+        if self.article in ('Art10-2024', 'Art10'):
+            field_title = u'All targets'
+        else:
+            field_title = u'All criteria'
+
+        if self.article in ('Art13', 'Art14', 'Art1314CrossCutting',
+                            'Art13Completeness', 'Art14Completeness'):
+            field_title = u'Response options'
+
+        field_name = '{}_{}'.format(self.article, question.id)
+        choices = question.answers
+        terms = self._answer_terms(question)
+
+        # Add 'Not relevant' to choices list
+        # terms.extend([
+        #     SimpleTerm(token=len(terms) + 1,
+        #                value=None,
+        #                title=u'Not relevant')
+        # ])
+
+        default = assessment_data.get(field_name, None)
+
+        # if the selected answer was removed, then make the last
+        # option to be the default
+        if default and default > len(choices) - 1:
+            default = len(choices) - 1
+
+        return Choice(
+            title=field_title,
+            __name__=field_name,
+            vocabulary=SimpleVocabulary(terms),
+            required=False,
+            default=default,
+        )
+
+    def _element_field(self, question, element, assessment_data):
+        """Return the answer field of one assessed element"""
+
+        field_title = element.title
+        field_name = '{}_{}_{}'.format(
+            self.article, question.id, element.id       # , element
+        )
+        terms = self._answer_terms(question)
+
+        default = assessment_data.get(field_name, None)
+        field = Choice(
+            title=six.text_type(field_title),
+            __name__=field_name,
+            vocabulary=SimpleVocabulary(terms),
+            required=False,
+            default=default,
+        )
+        field._element = element
+
+        return field
+
+    def _question_fields(self, question, elements, assessment_data):
+        """Return the fields of the form of a question"""
+
+        fields = []
+
+        if not elements:  # and question.use_criteria == 'none'
+            fields.append(self._all_elements_field(question, assessment_data))
+
+        for element in elements:
+            fields.append(
+                self._element_field(question, element, assessment_data))
+
+        for name, title in additional_fields.items():
+            _name = '{}_{}_{}'.format(self.article, question.id, name)
+
+            default = assessment_data.get(_name, None)
+            _field = RichText(title=title,
+                              __name__=_name, required=False, default=default)
+
+            fields.append(_field)
+
+        return fields
+
+    def _question_form(self, question, assessment_data, assess_date):
+        """Return the form of one assessment question"""
+
+        phase = [
+            k
+
+            for k, v in PHASES.items()
+
+            if question.klass in v
+        ][0]
+
+        elements = question.get_assessed_elements(
+            self.descriptor_obj, muids=self.muids
+        )
+        form = EmbeddedForm(self, self.request)
+        form.title = question.definition
+        last_upd = '{}_{}_Last_update'.format(self.article, question.id)
+        form._last_update = assessment_data.get(last_upd, assess_date)
+        form._assessor = assessment_data.get('assessor', '-')
+        form._question_type = question.klass
+        form._question_phase = phase
+        form._question = question
+        form._question_id = question.id
+        form._elements = elements
+        form._disabled = self.is_disabled(question)
+        form._source_info = question.source_info
+        form._q_heading = question.q_heading
+        # or is_other_tl or is_ec_user
+
+        fields = self._question_fields(question, elements, assessment_data)
+
+        form.fields = Fields(*fields)
+
+        return form
+
+    def _summary_form(self, name, title, assessment_data, assess_date):
+        """Return the form of one assessment summary field"""
+
+        assessment_summary_form = EmbeddedForm(self, self.request)
+        assessment_summary_form.title = title
+        last_upd = '{}_{}_last_upd'.format(name, self.article)
+        assessment_summary_form._last_update = assessment_data.get(
+            last_upd, assess_date
+        )
+        assessment_summary_form._assessor = assessment_data.get(
+            'assessor', '-'
+        )
+        assessment_summary_form.subtitle = u''
+        assessment_summary_form._disabled = self.read_only_access
+        assessment_summary_form._source_info = ''
+        assessment_summary_form._q_heading = ''
+        _q_id = name
+
+        if name == 'assessment_summary':
+            _q_id = 'summary'
+
+        assessment_summary_form._question_id = _q_id
+        asf_fields = []
+
+        _name = '{}_{}'.format(
+            self.article, name
+        )
+
+        default = assessment_data.get(_name, None)
+        _field = RichText(title=title,
+                          __name__=_name, required=False, default=default)
+        asf_fields.append(_field)
+
+        assessment_summary_form.fields = Fields(*asf_fields)
+
+        return assessment_summary_form
 
     def get_subforms(self):
         """ Build a form of options from a tree of options
@@ -252,167 +465,16 @@ class EditAssessmentDataForm(BaseView, EditAssessmentDataFormMain):
         forms = []
 
         if self.article == 'Art13Completeness':
-            structure_logic_form = EmbeddedForm(self, self.request)
-            structure_logic_form.title = u"Structure and logic of the POM text report"
-            last_upd = '{}_structure_logic_last_upd'.format(self.article)
-            structure_logic_form._last_update = assessment_data.get(
-                last_upd, assess_date
-            )
-            structure_logic_form._assessor = assessment_data.get(
-                'assessor', '-'
-            )
-            structure_logic_form.subtitle = u''
-            structure_logic_form._disabled = self.read_only_access
-            structure_logic_form._source_info = ''
-            structure_logic_form._question_id = 'Art13StructureAndLogic'
-            asf_fields = []
-
-            _name = '{}_structure'.format(self.article)
-
-            default = assessment_data.get(_name, None)
-            _field = RichText(title='Structure and logic of the POM text report',
-                              __name__=_name, required=False, default=default)
-            asf_fields.append(_field)
-
-            structure_logic_form.fields = Fields(*asf_fields)
-
-            forms.append(structure_logic_form)
+            forms.append(self._structure_logic_form(
+                assessment_data, assess_date))
 
         for question in self.questions:
-            phase = [
-                k
-
-                for k, v in PHASES.items()
-
-                if question.klass in v
-            ][0]
-
-            elements = question.get_assessed_elements(
-                self.descriptor_obj, muids=self.muids
-            )
-            form = EmbeddedForm(self, self.request)
-            form.title = question.definition
-            last_upd = '{}_{}_Last_update'.format(self.article, question.id)
-            form._last_update = assessment_data.get(last_upd, assess_date)
-            form._assessor = assessment_data.get('assessor', '-')
-            form._question_type = question.klass
-            form._question_phase = phase
-            form._question = question
-            form._question_id = question.id
-            form._elements = elements
-            form._disabled = self.is_disabled(question)
-            form._source_info = question.source_info
-            form._q_heading = question.q_heading
-            # or is_other_tl or is_ec_user
-
-            fields = []
-
-            if not elements:  # and question.use_criteria == 'none'
-                if self.article in ('Art10-2024', 'Art10'):
-                    field_title = u'All targets'
-                else:
-                    field_title = u'All criteria'
-
-                if self.article in ('Art13', 'Art14', 'Art1314CrossCutting',
-                                    'Art13Completeness', 'Art14Completeness'):
-                    field_title = u'Response options'
-
-                field_name = '{}_{}'.format(self.article, question.id)
-                choices = question.answers
-
-                terms = [SimpleTerm(token=i, value=i, title=c)
-                         for i, c in enumerate(choices)]
-
-                # Add 'Not relevant' to choices list
-                # terms.extend([
-                #     SimpleTerm(token=len(terms) + 1,
-                #                value=None,
-                #                title=u'Not relevant')
-                # ])
-
-                default = assessment_data.get(field_name, None)
-
-                # if the selected answer was removed, then make the last
-                # option to be the default
-                if default and default > len(choices) - 1:
-                    default = len(choices) - 1
-
-                field = Choice(
-                    title=field_title,
-                    __name__=field_name,
-                    vocabulary=SimpleVocabulary(terms),
-                    required=False,
-                    default=default,
-                )
-                # field._criteria = criteria
-                fields.append(field)
-
-            for element in elements:
-                field_title = element.title
-                field_name = '{}_{}_{}'.format(
-                    self.article, question.id, element.id       # , element
-                )
-                choices = question.answers
-                terms = [SimpleTerm(token=i, value=i, title=c)
-                         for i, c in enumerate(choices)]
-
-                default = assessment_data.get(field_name, None)
-                field = Choice(
-                    title=six.text_type(field_title),
-                    __name__=field_name,
-                    vocabulary=SimpleVocabulary(terms),
-                    required=False,
-                    default=default,
-                )
-                field._element = element
-                fields.append(field)
-
-            for name, title in additional_fields.items():
-                _name = '{}_{}_{}'.format(self.article, question.id, name)
-
-                default = assessment_data.get(_name, None)
-                _field = RichText(title=title,
-                                  __name__=_name, required=False, default=default)
-
-                fields.append(_field)
-
-            form.fields = Fields(*fields)
-            forms.append(form)
+            forms.append(self._question_form(
+                question, assessment_data, assess_date))
 
         for name, title in self.summary_fields:
-            assessment_summary_form = EmbeddedForm(self, self.request)
-            assessment_summary_form.title = title
-            last_upd = '{}_{}_last_upd'.format(name, self.article)
-            assessment_summary_form._last_update = assessment_data.get(
-                last_upd, assess_date
-            )
-            assessment_summary_form._assessor = assessment_data.get(
-                'assessor', '-'
-            )
-            assessment_summary_form.subtitle = u''
-            assessment_summary_form._disabled = self.read_only_access
-            assessment_summary_form._source_info = ''
-            assessment_summary_form._q_heading = ''
-            _q_id = name
-
-            if name == 'assessment_summary':
-                _q_id = 'summary'
-
-            assessment_summary_form._question_id = _q_id
-            asf_fields = []
-
-            _name = '{}_{}'.format(
-                self.article, name
-            )
-
-            default = assessment_data.get(_name, None)
-            _field = RichText(title=title,
-                              __name__=_name, required=False, default=default)
-            asf_fields.append(_field)
-
-            assessment_summary_form.fields = Fields(*asf_fields)
-
-            forms.append(assessment_summary_form)
+            forms.append(self._summary_form(
+                name, title, assessment_data, assess_date))
 
         return forms
 

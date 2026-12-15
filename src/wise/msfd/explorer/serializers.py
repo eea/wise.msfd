@@ -203,13 +203,7 @@ def serialize_grouped_multi_cell(value, item_separator=ITEM_SEPARATOR,
     codes, and doubles as the tooltip whenever a label differs from its code.
     """
     if is_empty(value):
-        return {
-            'raw': None,
-            'text': None,
-            'tooltip': None,
-            'groups': None,
-            'empty': True,
-        }
+        return _empty_grouped_cell()
 
     if item_labeler is None:
         item_labeler = glossary_label
@@ -217,54 +211,14 @@ def serialize_grouped_multi_cell(value, item_separator=ITEM_SEPARATOR,
     if group_labeler is None:
         group_labeler = to_text
 
-    collected = {}
-
-    for chunk in to_text(value).split(group_separator):
-        if not chunk.strip():
-            continue
-
-        parts = chunk.split(type_separator, 1)
-        type_raw = parts[0].strip()
-        features = parts[1] if len(parts) > 1 else u''
-
-        for packed in features.split(item_separator):
-            for token in packed.split(u','):
-                token = token.strip()
-
-                if token:
-                    collected.setdefault(type_raw, set()).add(token)
+    collected = _collect_grouped_tokens(
+        value, item_separator, type_separator, group_separator)
 
     if not collected:
-        return {
-            'raw': None,
-            'text': None,
-            'tooltip': None,
-            'groups': None,
-            'empty': True,
-        }
+        return _empty_grouped_cell()
 
-    def group_sort_key(type_raw):
-        return (group_labeler(type_raw) or type_raw or u'').lower()
-
-    def item_sort_key(token):
-        return (item_labeler(token) or token or u'').lower()
-
-    groups = []
-    text_parts = []
-    raw_parts = []
-
-    for type_raw in sorted(collected, key=group_sort_key):
-        tokens = sorted(collected[type_raw], key=item_sort_key)
-        type_label = group_labeler(type_raw) or type_raw or u''
-        item_labels = [item_labeler(token) for token in tokens]
-
-        groups.append({'label': type_label, 'items': item_labels})
-        text_parts.append(u'{}: {}'.format(
-            type_label, u', '.join(item_labels)))
-        raw_parts.append(u'{}: {}'.format(type_raw, u', '.join(tokens)))
-
-    text = u'; '.join(text_parts)
-    raw = u'; '.join(raw_parts)
+    groups, text, raw = _build_grouped_cell(
+        collected, group_labeler, item_labeler)
 
     return {
         'raw': raw,
@@ -273,6 +227,83 @@ def serialize_grouped_multi_cell(value, item_separator=ITEM_SEPARATOR,
         'groups': groups or None,
         'empty': not text,
     }
+
+
+def _empty_grouped_cell():
+    return {
+        'raw': None,
+        'text': None,
+        'tooltip': None,
+        'groups': None,
+        'empty': True,
+    }
+
+
+def _split_group_chunk(chunk, item_separator, type_separator):
+    """Split a ``Type: a, b`` chunk into its type and its feature codes"""
+
+    parts = chunk.split(type_separator, 1)
+    type_raw = parts[0].strip()
+    features = parts[1] if len(parts) > 1 else u''
+    tokens = set()
+
+    for packed in features.split(item_separator):
+        for token in packed.split(u','):
+            token = token.strip()
+
+            if token:
+                tokens.add(token)
+
+    return type_raw, tokens
+
+
+def _collect_grouped_tokens(value, item_separator, type_separator,
+                            group_separator):
+    """Collect the de-duplicated feature codes, grouped by feature type"""
+
+    collected = {}
+
+    for chunk in to_text(value).split(group_separator):
+        if not chunk.strip():
+            continue
+
+        type_raw, tokens = _split_group_chunk(
+            chunk, item_separator, type_separator)
+
+        if tokens:
+            collected.setdefault(type_raw, set()).update(tokens)
+
+    return collected
+
+
+def _group_sort_key(group_labeler, type_raw):
+    return (group_labeler(type_raw) or type_raw or u'').lower()
+
+
+def _item_sort_key(item_labeler, token):
+    return (item_labeler(token) or token or u'').lower()
+
+
+def _build_grouped_cell(collected, group_labeler, item_labeler):
+    """Return the (groups, text, raw) representation of collected tokens"""
+
+    groups = []
+    text_parts = []
+    raw_parts = []
+
+    for type_raw in sorted(
+            collected, key=lambda k: _group_sort_key(group_labeler, k)):
+        tokens = sorted(
+            collected[type_raw], key=lambda t: _item_sort_key(item_labeler, t))
+        type_label = group_labeler(type_raw) or type_raw or u''
+        item_labels = [item_labeler(token) for token in tokens]
+
+        groups.append({'label': type_label, 'items': item_labels})
+        text_parts.append(u'{}: {}'.format(
+            type_label, u', '.join(item_labels)))
+        raw_parts.append(u'{}: {}'.format(type_raw, u', '.join(tokens)))
+
+    return groups, u'; '.join(text_parts), u'; '.join(raw_parts)
 
 
 def name_as_title(text, article='ALL'):

@@ -421,6 +421,69 @@ class Article10(BaseArticle2012):
 
         return sorted_by_criterion(res)
 
+    def _muid_labels(self, muids):
+        """Return the marine unit labels of the reported muids"""
+
+        count, res = db.get_marine_unit_id_names(list(set(muids)))
+
+        labels = [
+            ItemLabel(m, u'{} ({})'.format(t, m))
+            for m, t in res
+        ]
+
+        # special case for PL where marine_unit_ids are not imported into DB
+        # therefore we cannot get the labels for them
+        if muids and not labels:
+            labels = [ItemLabel(m, m) for m in set(muids)]
+
+        return labels
+
+    def _columns_for_file(self, xp, muids):
+        """Return the A10Item columns of a report file"""
+
+        descriptor = get_descriptor(self.descriptor)
+        self.descriptor_label = descriptor.title
+
+        reported = xp("//w:DesriptorCriterionIndicator/text()")
+        gcs = self.filtered_ges_components(reported)
+
+        # wrap the target per MarineUnitID
+        all_target_indicators = [TargetsIndicators(node)
+                                 for node in xp('w:TargetsIndicators')]
+
+        return [A10Item(self,
+                        gc,
+                        all_target_indicators,
+                        self.country_code,
+                        self.region_code,
+                        muids)
+
+                for gc in gcs]
+
+    def _rows_for_cols(self, _cols):
+        """Unwrap the given columns into rows"""
+
+        rows = []
+
+        for col in _cols:
+            for name in col.keys():
+                values = [
+                    inner[name]
+                    for inner in _cols
+                ]
+
+                raw_values = list(values)
+                vals = [
+                    self.context.translate_value(name, v, self.country_code)
+                    for v in values
+                ]
+
+                rows.append(RawRow(name, vals, raw_values))
+
+            break       # only need the "first" row
+
+        return rows
+
     def setup_data(self):
         self.article9_cols = self.get_article9_columns()
         filename = self.context.get_report_filename()
@@ -445,68 +508,21 @@ class Article10(BaseArticle2012):
                 return node.xpath(xpath, namespaces=NSMAP)
 
             muids = xp('//w:MarineUnitID/text()')
-            count, res = db.get_marine_unit_id_names(list(set(muids)))
-
-            labels = [
-                ItemLabel(m, u'{} ({})'.format(t, m))
-                for m, t in res
-            ]
-
-            # special case for PL where marine_unit_ids are not imported into DB
-            # therefore we cannot get the labels for them
-            if muids and not labels:
-                labels = [ItemLabel(m, m) for m in set(muids)]
+            labels = self._muid_labels(muids)
 
             _muids.extend(labels)
             muids = ItemList(labels)
 
-            descriptor = get_descriptor(self.descriptor)
-            self.descriptor_label = descriptor.title
-
-            reported = xp("//w:DesriptorCriterionIndicator/text()")
-            gcs = self.filtered_ges_components(reported)
-
             self.rows = []
-
-            # wrap the target per MarineUnitID
-            all_target_indicators = [TargetsIndicators(node)
-                                     for node in xp('w:TargetsIndicators')]
-            cols = [A10Item(self,
-                            gc,
-                            all_target_indicators,
-                            self.country_code,
-                            self.region_code,
-                            muids)
-
-                    for gc in gcs]
-
-            _cols.extend(cols)
+            _cols.extend(self._columns_for_file(xp, muids))
 
         self.muids_labeled = sorted(
             _muids, key=lambda l: natural_sort_key(l.name)
         )
         self.cols = _cols
+
         # unwrap the columns into rows
-
-        for col in _cols:
-            for name in col.keys():
-                values = []
-
-                for inner in _cols:
-                    values.append(inner[name])
-
-                raw_values = []
-                vals = []
-                for v in values:
-                    raw_values.append(v)
-                    vals.append(self.context.translate_value(
-                        name, v, self.country_code))
-
-                row = RawRow(name, vals, raw_values)
-                self.rows.append(row)
-
-            break       # only need the "first" row
-
+        self.rows = self._rows_for_cols(_cols)
     def __call__(self):
         self.setup_data()
 

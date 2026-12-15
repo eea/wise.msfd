@@ -135,6 +135,45 @@ class SummaryAssessment(BaseNatSummaryView):
 
         return conclusion, color
 
+    def _descriptor_row(self, region_folder, descr_folder):
+        """Return the descriptor title followed by its article scores"""
+
+        # Remove brackets with text from descriptor title
+        # D4 - Food webs/D1 Biodiversity - ecosystems (D4/D1)
+        descriptor_title = descr_folder.title.split('(')[0]
+        row = [descriptor_title]
+
+        for article_folder in self.get_article_folders(descr_folder):
+            if article_folder.title in self.skip_articles:
+                continue
+            if '-' in article_folder.title:
+                continue
+
+            score = self.get_overall_score(
+                region_folder.id.upper(), descr_folder.id.upper(),
+                article_folder.title
+            )
+
+            row.append(score)
+
+        return row
+
+    def _descriptor_rows(self, region_folder, descr_folders, descriptors):
+        """Return the score rows of the requested descriptors"""
+
+        descr_rows = []
+
+        for descr in descriptors:
+            descr_folder = [
+                d
+                for d in descr_folders
+                if d.id.upper() == descr
+            ][0]
+            descr_rows.append(
+                self._descriptor_row(region_folder, descr_folder))
+
+        return descr_rows
+
     def setup_data(self):
         res = []
         region_folders = self.get_region_folders(self.nat_desc_country_folder)
@@ -144,34 +183,8 @@ class SummaryAssessment(BaseNatSummaryView):
             descr_folders = self.get_descr_folders(region_folder)
 
             for descr_type, descriptors in self.descriptor_types:
-                descr_rows = []
-
-                for descr in descriptors:
-                    descr_folder = [
-                        d
-                        for d in descr_folders
-                        if d.id.upper() == descr
-                    ][0]
-                    # Remove brackets with text from descriptor title
-                    # D4 - Food webs/D1 Biodiversity - ecosystems (D4/D1)
-                    descriptor_title = descr_folder.title.split('(')[0]
-                    row = [descriptor_title]
-
-                    for article_folder in self.get_article_folders(descr_folder):
-                        if article_folder.title in self.skip_articles:
-                            continue
-                        if '-' in article_folder.title:
-                            continue
-
-                        score = self.get_overall_score(
-                            region_folder.id.upper(), descr_folder.id.upper(),
-                            article_folder.title
-                        )
-
-                        row.append(score)
-
-                    descr_rows.append(row)
-
+                descr_rows = self._descriptor_rows(
+                    region_folder, descr_folders, descriptors)
                 table_rows.append((descr_type, descr_rows))
 
             res.append((region_folder.title, table_rows))

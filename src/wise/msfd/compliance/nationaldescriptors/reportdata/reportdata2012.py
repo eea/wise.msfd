@@ -29,7 +29,6 @@ from wise.msfd.data import (
     get_xml_report_data,
 )
 from wise.msfd.gescomponents import get_descriptor
-from wise.msfd.translation import get_translated
 
 from .art2012implementations.a7 import Article7
 from .art2012implementations.a8 import Article8
@@ -43,6 +42,7 @@ from .art2012implementations.a131418 import Article13, Article14, Article18
 from .art2012implementations.a34 import Article34
 from ..base import BaseView
 from .utils import (serialize_rows, get_reportdata_key, date_format,
+                    write_report_header, write_report_rows,
                     ReportingInformation, NSMAP, FILENAME_FIX)
 from .reportdata2018 import ReportData2020
 
@@ -229,46 +229,14 @@ class ReportData2012(BaseView, BaseUtil):
 
         # add worksheet with report header data
         worksheet = workbook.add_worksheet(text_type("Report header"))
-
-        for i, (wtitle, wdata) in enumerate(report_header.items()):
-            wtitle = wtitle.title().replace("_", " ")
-
-            if isinstance(wdata, (list, tuple)):
-                if report_header.get("multiple_source_files", False):
-                    wdata = "\n".join([x[1] for x in wdata])
-                else:
-                    wdata = wdata[1]
-
-            worksheet.write(i, 0, wtitle)
-            worksheet.write(i, 1, wdata)
+        write_report_header(worksheet, report_header)
 
         for wtitle, wdata in data.items():  # add worksheet(s) with report data
             if not wdata:
                 continue
 
             worksheet = workbook.add_worksheet(text_type(wtitle)[:30])
-
-            for i, row in enumerate(wdata):
-                row_label = row[0]
-                worksheet.write(i, 0, row_label)
-                row_values = row[1]
-
-                for j, v in enumerate(row_values):
-                    try:
-                        transl = get_translated(v, self.country_code) or v
-                        worksheet.write(i, j + 1, transl)
-                    except Exception:
-                        if hasattr(v, "rows") and v.rows:
-                            try:
-                                v_rows = [text_type(x) for x in v.rows]
-                                worksheet.write(i, j + 1, "#".join(v_rows))
-                                continue
-                            except Exception:
-                                import pdb
-
-                                pdb.set_trace()
-
-                        worksheet.write(i, j + 1, "")
+            write_report_rows(worksheet, wdata, self.country_code)
 
         workbook.close()
         out.seek(0)
@@ -314,38 +282,9 @@ class ReportData2012(BaseView, BaseUtil):
 
         print((WILL_RENDER_REPORT_FOR_S % self.article))
         self.filename = filename = self.get_report_filename()
-        factsheet = None
 
-        source_file = ("File not found", None)
-        multiple_source_files = False
-
-        if filename:
-            if isinstance(filename, (tuple, list)):
-                multiple_source_files = True
-                try:
-                    source_file = [
-                        (
-                            f,
-                            get_report_file_url(f, self.country_code)
-                            + MANAGE_DOCUMENT,
-                        )
-                        for f in filename
-                    ]
-                except Exception:
-                    logger.exception("Error in getting HTML Factsheet URL)")
-            else:
-                url = get_report_file_url(filename, self.country_code)
-                if url:
-                    try:
-                        factsheet = get_factsheet_url(url)
-                    except Exception:
-                        logger.exception(
-                            ERROR_IN_GETTING_HTML_FACTSHEET_URL_S, url)
-                else:
-                    logger.warning(
-                        NO_FACTSHEET_URL_FILENAME_IS_R, filename)
-
-                source_file = (filename, url + MANAGE_DOCUMENT)
+        factsheet, source_file, multiple_source_files = \
+            self._resolve_source_file(filename)
 
         rep_info = self.get_reporting_information()
 
@@ -369,6 +308,48 @@ class ReportData2012(BaseView, BaseUtil):
             return self.download(report_data_rows, report_header_data)
 
         return self.index()
+
+    def _resolve_source_file(self, filename):
+        """Return (factsheet, source_file, multiple_source_files)"""
+
+        factsheet = None
+        source_file = ("File not found", None)
+        multiple_source_files = False
+
+        if not filename:
+            return factsheet, source_file, multiple_source_files
+
+        if isinstance(filename, (tuple, list)):
+            multiple_source_files = True
+            try:
+                source_file = [
+                    (
+                        f,
+                        get_report_file_url(f, self.country_code)
+                        + MANAGE_DOCUMENT,
+                    )
+                    for f in filename
+                ]
+            except Exception:
+                logger.exception("Error in getting HTML Factsheet URL)")
+
+            return factsheet, source_file, multiple_source_files
+
+        url = get_report_file_url(filename, self.country_code)
+
+        if url:
+            try:
+                factsheet = get_factsheet_url(url)
+            except Exception:
+                logger.exception(
+                    ERROR_IN_GETTING_HTML_FACTSHEET_URL_S, url)
+        else:
+            logger.warning(
+                NO_FACTSHEET_URL_FILENAME_IS_R, filename)
+
+        source_file = (filename, url + MANAGE_DOCUMENT)
+
+        return factsheet, source_file, multiple_source_files
 
     def _get_reporting_info(self, root):
         reporters = root.xpath(
@@ -900,46 +881,14 @@ class ReportData2012Secondary(ReportData2012):
             worksheet = workbook.add_worksheet(
                 text_type("Report header" + region_code)
             )
-
-            for i, (wtitle, wdata) in enumerate(report_header.items()):
-                wtitle = wtitle.title().replace("_", " ")
-
-                if isinstance(wdata, (list, tuple)):
-                    if report_header.get("multiple_source_files", False):
-                        wdata = "\n".join([x[1] for x in wdata])
-                    else:
-                        wdata = wdata[1]
-
-                worksheet.write(i, 0, wtitle)
-                worksheet.write(i, 1, wdata)
+            write_report_header(worksheet, report_header)
 
         for wtitle, wdata in data.items():  # add worksheet(s) with report data
             if not wdata:
                 continue
 
             worksheet = workbook.add_worksheet(text_type(wtitle)[:30])
-
-            for i, row in enumerate(wdata):
-                row_label = row[0]
-                worksheet.write(i, 0, row_label)
-                row_values = row[1]
-
-                for j, v in enumerate(row_values):
-                    try:
-                        transl = get_translated(v, self.country_code) or v
-                        worksheet.write(i, j + 1, transl)
-                    except Exception:
-                        if hasattr(v, "rows") and v.rows:
-                            try:
-                                v_rows = [text_type(x) for x in v.rows]
-                                worksheet.write(i, j + 1, "#".join(v_rows))
-                                continue
-                            except Exception:
-                                import pdb
-
-                                pdb.set_trace()
-
-                        worksheet.write(i, j + 1, "")
+            write_report_rows(worksheet, wdata, self.country_code)
 
         workbook.close()
         out.seek(0)
@@ -958,19 +907,7 @@ class ReportData2012Secondary(ReportData2012):
             )
             trans_edit_html = self.translate_view()()
 
-            if filename:
-                url = get_report_file_url(filename, self.country_code)
-                if url:
-                    try:
-                        factsheet = get_factsheet_url(url)
-                    except Exception:
-                        logger.exception(
-                            ERROR_IN_GETTING_HTML_FACTSHEET_URL_S, url)
-                else:
-                    logger.warning(
-                        NO_FACTSHEET_URL_FILENAME_IS_R, filename)
-
-                source_file = (filename, url + MANAGE_DOCUMENT)
+            factsheet, source_file = self._region_source_file(filename)
 
             rep_info = self.get_reporting_information(filename)
             report_header_data = self.get_report_header_data(
@@ -1004,6 +941,27 @@ class ReportData2012Secondary(ReportData2012):
         self.report_html = res + "" + trans_edit_html
 
         return self.index()
+
+    def _region_source_file(self, filename):
+        """Return the (factsheet, source_file) of a region report file"""
+
+        if not filename:
+            return None, ("File not found", None)
+
+        url = get_report_file_url(filename, self.country_code)
+        factsheet = None
+
+        if url:
+            try:
+                factsheet = get_factsheet_url(url)
+            except Exception:
+                logger.exception(
+                    ERROR_IN_GETTING_HTML_FACTSHEET_URL_S, url)
+        else:
+            logger.warning(
+                NO_FACTSHEET_URL_FILENAME_IS_R, filename)
+
+        return factsheet, (filename, url + MANAGE_DOCUMENT)
 
 
 class ReportData2012Like2018(ReportData2012):

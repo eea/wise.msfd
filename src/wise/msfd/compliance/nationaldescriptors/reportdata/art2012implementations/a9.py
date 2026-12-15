@@ -232,24 +232,90 @@ class Article9(BaseArticle2012):
       ReportingFeature tag. We build result columns from those.
     """
 
+    def _filter_descriptors(self, x, nodes, all_ids):
+        """Return the descriptor nodes matching the ges component ids"""
+
+        res = []
+
+        for d in nodes:
+            rf = x('w:ReportingFeature/text()', d)[0]
+            rf = criteria_from_gescomponent(rf)
+
+            if rf in all_ids:
+                res.append(d)
+
+        return res
+
+    def _muid_labels(self, muids):
+        """Return the marine unit labels of the reported muids"""
+
+        count, res = db.get_marine_unit_id_names(list(set(muids)))
+        muid_ids = [y.id for y in self.muids]
+
+        labels = [
+            ItemLabel(m, t or m)
+            for m, t in res
+            if m in muid_ids
+        ]
+
+        # special case for PL where marine_unit_ids are not imported into DB
+        # therefore we cannot get the labels for them
+        if muids and not labels:
+            labels = [ItemLabel(m, m) for m in set(muids)]
+
+        return labels
+
+    def _columns_for_file(self, x, descriptors, muids):
+        """Return the A9Item columns of a report file"""
+
+        cols = []
+        seen = []
+
+        for node in descriptors:
+            col_id = node.find('w:ReportingFeature', namespaces=NSMAP).text
+
+            if col_id in seen:
+                continue
+
+            item = A9Item(self, node, descriptors, muids)
+            cols.append(item)
+            seen.append(item.id)
+
+        return cols
+
+    def _rows_for_cols(self, sorted_cols):
+        """Unwrap the given columns into rows"""
+
+        rows = []
+
+        for col in sorted_cols:
+            for name in col.keys():
+                values = [
+                    inner[name]
+                    for inner in sorted_cols
+                ]
+
+                raw_values = list(values)
+                vals = [
+                    self.context.translate_value(name, v, self.country_code)
+                    for v in values
+                ]
+
+                # values = [self.context.translate_value(name, value=v)
+                #           for v in values]
+
+                rows.append(RawRow(name, vals, raw_values))
+
+            break       # only need the "first" row
+
+        return rows
+
     def setup_data(self, filename=None):
         if not filename:
             filename = self.context.get_report_filename()
 
         if not isinstance(filename, tuple):
             filename = [filename]
-
-        def filter_descriptors(nodes, descriptor):
-            res = []
-
-            for d in nodes:
-                rf = x('w:ReportingFeature/text()', d)[0]
-                rf = criteria_from_gescomponent(rf)
-
-                if rf in all_ids:
-                    res.append(d)
-
-            return res
 
         descriptor_class = get_descriptor(self.descriptor)
         all_ids = descriptor_class.all_ids()
@@ -275,32 +341,16 @@ class Article9(BaseArticle2012):
                 return node.xpath(xpath, namespaces=NSMAP)
 
             # these are the records we are interested in
-            descriptors = filter_descriptors(x('//w:Descriptors'),
-                                             self.descriptor)
+            descriptors = self._filter_descriptors(
+                x, x('//w:Descriptors'), all_ids)
 
             # the xml file is a collection of records that need to be agregated
             # in order to "simplify" their information. For example, the
             # ThresholdValues need to be shown for all MarineUnitIds, but the
             # grouping criteria is the "GES Component"
 
-            cols = []
-            seen = []
-
             muids = root.xpath('//w:MarineUnitID/text()', namespaces=NSMAP)
-
-            count, res = db.get_marine_unit_id_names(list(set(muids)))
-            muid_ids = [y.id for y in self.muids]
-
-            labels = [
-                ItemLabel(m, t or m)
-                for m, t in res
-                if m in muid_ids
-            ]
-
-            # special case for PL where marine_unit_ids are not imported into DB
-            # therefore we cannot get the labels for them
-            if muids and not labels:
-                labels = [ItemLabel(m, m) for m in set(muids)]
+            labels = self._muid_labels(muids)
 
             self.muids_labeled = sorted(
                 labels, key=lambda l: natural_sort_key(l.name)
@@ -308,23 +358,12 @@ class Article9(BaseArticle2012):
             _muids.extend(labels)
             muids = ItemList(labels)
 
-            for node in descriptors:
-                col_id = node.find('w:ReportingFeature', namespaces=NSMAP).text
-
-                if col_id in seen:
-                    continue
-
-                item = A9Item(self, node, descriptors, muids)
-                cols.append(item)
-                seen.append(item.id)
-
-            _cols.extend(cols)
+            _cols.extend(self._columns_for_file(x, descriptors, muids))
 
         _muids = ItemList(_muids)
         # insert missing criterions
         self.insert_missing_criterions(descriptor_class, _cols, _muids)
 
-        self.rows = []
         sorted_ges_c = sorted_by_criterion([c.ges_component() for c in _cols])
 
         def sort_func(col):
@@ -333,33 +372,12 @@ class Article9(BaseArticle2012):
         sorted_cols = sorted(_cols, key=sort_func)
         self.cols = list(sorted_cols)
 
-        for col in sorted_cols:
-            for name in col.keys():
-                values = []
-
-                for inner in sorted_cols:
-                    values.append(inner[name])
-
-                raw_values = []
-                vals = []
-                for v in values:
-                    raw_values.append(v)
-                    vals.append(self.context.translate_value(
-                        name, v, self.country_code))
-
-                # values = [self.context.translate_value(name, value=v)
-                #           for v in values]
-
-                row = RawRow(name, vals, raw_values)
-                self.rows.append(row)
-
-            break       # only need the "first" row
+        self.rows = self._rows_for_cols(sorted_cols)
 
         # straight rendering of all extracted items
         # for item in cols:
         #     for k, v in item.items():
         #         self.rows.append(Row(k, [v]))
-
     def auto_translate(self):
         # report_def = REPORT_DEFS[self.year][self.article]
         # translatables = report_def.get_translatable_fields()

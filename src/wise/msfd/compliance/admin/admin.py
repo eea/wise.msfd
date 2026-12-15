@@ -58,6 +58,36 @@ ASSESSMENT_SUMMARY = 'Assessment Summary'
 logger = logging.getLogger('wise.msfd')
 
 ANNOT_XLSDATA = 'wise.msfd.xlsdata'
+
+TEXT_FIELD_MARKERS = (
+    ('_assessment_summary', 'assessment_summary', ' '),
+    ('_recommendations', 'recommendations', ''),
+    ('_progress', 'progress', ''),
+)
+
+
+def _xls_cell_value(value):
+    """Return the printable value of an xls cell"""
+
+    if hasattr(value, 'output'):
+        return value.output
+
+    return value
+
+
+def _text_field_info(key, summary_label):
+    """Return the (label, question_id) of a text field key, or None"""
+
+    for marker, kind, question_id in TEXT_FIELD_MARKERS:
+        if marker not in key:
+            continue
+
+        if kind == 'assessment_summary':
+            return summary_label, question_id
+
+        return kind.capitalize(), question_id
+
+    return None
 EXPORTPASS = os.environ.get('XMLEXPORTPASS', None)
 
 CONTRIBUTOR_GROUP_ID = 'extranet-wisemarine-msfd-tl'
@@ -375,77 +405,208 @@ class AdminScoring(BaseComplianceView, AssessmentDataMixin):
                 del obj.saved_assessment_data
                 obj._p_changed = True
 
+    def _last_change(self, data, name):
+        """Return the isoformat of the last change of a data field"""
+
+        last_change = data.get(name, '')
+
+        return last_change and last_change.isoformat() or ''
+
+    def _max_score_last_change(self, data, article_title):
+        """Return the latest last change of the question scores"""
+
+        score_last_change = []
+
+        for k, val in data.items():
+            if not val or '_Score' not in k:
+                continue
+
+            last_change_name = LAST_UPDATE.format(article_title,
+                                                  val.question.id)
+            score_last_change.append(data.get(last_change_name, ''))
+
+        score_last_change = [_f for _f in score_last_change if _f]
+
+        return score_last_change and max(score_last_change) or ''
+
+    def _question_score_rows(self, question, values, d_obj, muids,
+                             conclusions):
+        """Yield the (option, answer, score, score_title) of a question"""
+
+        for i, v in enumerate(values):
+            options = ([o.title
+                        for o in question.get_assessed_elements(
+                            d_obj, muids=muids)] or [ALL_CRITERIA])
+
+            # TODO IndexError: list index out of range
+            # investigate this
+            # Possible cause of error: D9C2 was removed and some old
+            # questions have answered it
+            try:
+                option = options[i]
+            except IndexError:
+                continue
+
+            answer = question.answers[v]
+            score = question.scores[v]
+
+            yield (option, answer, score, conclusions[score])
+
+    def _iter_score_rows(self, data, article_title, d_obj, muids, conclusions):
+        """Yield the score rows of an assessment data dict
+
+        Each row is (question_id, option, answer, score, score_title,
+        last_change).
+        """
+
+        for k, val in data.items():
+            if not val or '_Score' not in k:
+                continue
+
+            last_change = self._last_change(
+                data, LAST_UPDATE.format(article_title, val.question.id))
+
+            for option, answer, score, score_title in \
+                    self._question_score_rows(
+                        val.question, val.values, d_obj, muids, conclusions):
+                yield (val.question.id, option, answer, score, score_title,
+                       last_change)
+
+    def _iter_summary_rows(self, data):
+        """Yield the _Summary rows of an assessment data dict
+
+        Each row is (article_id, question_id, 'Summary', value, last_change).
+        """
+
+        for k, val in data.items():
+            if not val or '_Summary' not in k:
+                continue
+
+            article_id, question_id, _ = k.split('_')
+            last_change = self._last_change(
+                data, LAST_UPDATE.format(article_id, question_id))
+
+            yield (article_id, question_id, 'Summary', val, last_change)
+
+    def _iter_text_rows(self, data, summary_label):
+        """Yield the summary, recommendations and progress rows of the data
+
+        Each row is (article_id, question_id, label, value, last_change).
+        """
+
+        for k, val in data.items():
+            if not val or '_Summary' in k:
+                continue
+
+            info = _text_field_info(k, summary_label)
+
+            if info is None:
+                continue
+
+            label, question_id = info
+            article_id = k.split('_')[0]
+            last_change = self._last_change(
+                data, ASSESS_SUMMARY_LAST_UPD.format(article_id))
+
+            yield (article_id, question_id, label, val, last_change)
+
+
     def recalculate_score_for_objects(self, objects, questions, section):
         """recalculate_score_for_objects"""
         for obj in objects:
-            if hasattr(obj, 'saved_assessment_data') \
-                    and obj.saved_assessment_data:
+            self._recalculate_object_scores(obj, questions, section)
 
-                logger.info('recalculating scores for %r', obj)
-                country_code = obj.aq_parent.aq_parent.aq_parent.id.upper()
+    def _art10_nat_desc_context(self, obj, country_code):
+        """Return the (descriptor_obj, muids) used for national Art10"""
 
-                data = obj.saved_assessment_data.last()
-                new_overall_score = 0
-                scores = {k: v for k, v in data.items()
-                          if '_Score' in k and v is not None}
+        descriptor_id = obj.aq_parent.id.upper()
+        descriptor_obj = self.descriptor_obj(descriptor_id)
+        country_region_code = obj.aq_parent.aq_parent.id.upper()
+        year = '2018'
+        muids = self.muids(country_code, country_region_code, year)
 
-                article = obj.title
-                is_art10_nat_desc = (section == 'national'
-                                     and article in ('Art10', ))
+        return descriptor_obj, muids
 
-                if is_art10_nat_desc:
-                    descriptor_id = obj.aq_parent.id.upper()
-                    descriptor_obj = self.descriptor_obj(descriptor_id)
-                    country_region_code = obj.aq_parent.aq_parent.id.upper()
-                    year = '2018'
-                    muids = self.muids(country_code, country_region_code, year)
+    def _recalculate_score(self, score, data, questions, section, country_code,
+                           is_art10_nat_desc, descriptor_obj, muids):
+        """Return the recalculated score of one question, or None"""
 
-                for q_id, score in scores.items():
-                    id_ = score.question.id
-                    article = score.question.article
-                    _question = [
-                        x
+        id_ = score.question.id
+        article = score.question.article
+        _question = [
+            x
 
-                        for x in questions.get(article, ())
+            for x in questions.get(article, ())
 
-                        if x.id == id_
-                    ]
-                    if not _question:
-                        continue
+            if x.id == id_
+        ]
+        if not _question:
+            return None
 
-                    _question = _question[0]
+        _question = _question[0]
 
-                    # new_score_weight = _question.score_weights
-                    # _question.score_weights = new_score_weight
+        # new_score_weight = _question.score_weights
+        # _question.score_weights = new_score_weight
 
-                    values = score.values
+        values = score.values
 
-                    if is_art10_nat_desc:
-                        values = self._get_values_for_question(
-                            data, descriptor_obj, _question, muids
-                        )
+        if is_art10_nat_desc:
+            values = self._get_values_for_question(
+                data, descriptor_obj, _question, muids
+            )
 
-                    descriptor = score.descriptor
+        descriptor = score.descriptor
 
-                    # this is a fix for a special case, when the score object
-                    # was initialized with empty values
-                    if not values and section == 'regional':
-                        field_name = '{}_{}'.format(article, id_)
-                        values = [
-                            v
-                            for k, v in data.items()
-                            if field_name in k and isinstance(v, int)
-                        ]
+        # this is a fix for a special case, when the score object
+        # was initialized with empty values
+        if not values and section == 'regional':
+            field_name = '{}_{}'.format(article, id_)
+            values = [
+                v
+                for k, v in data.items()
+                if field_name in k and isinstance(v, int)
+            ]
 
-                    new_score = _question.calculate_score(
-                        descriptor, values, country_code)
+        return _question.calculate_score(
+            descriptor, values, country_code)
 
-                    data[q_id] = new_score
-                    new_overall_score += getattr(new_score,
-                                                 'weighted_score', 0)
+    def _recalculate_object_scores(self, obj, questions, section):
+        """Recalculate the scores of one assessment object"""
 
-                data['OverallScore'] = new_overall_score
-                obj.saved_assessment_data._p_changed = True
+        if not (hasattr(obj, 'saved_assessment_data')
+                and obj.saved_assessment_data):
+            return
+
+        logger.info('recalculating scores for %r', obj)
+        country_code = obj.aq_parent.aq_parent.aq_parent.id.upper()
+
+        data = obj.saved_assessment_data.last()
+        new_overall_score = 0
+        scores = {k: v for k, v in data.items()
+                  if '_Score' in k and v is not None}
+
+        article = obj.title
+        is_art10_nat_desc = (section == 'national'
+                             and article in ('Art10', ))
+        descriptor_obj, muids = None, None
+
+        if is_art10_nat_desc:
+            descriptor_obj, muids = self._art10_nat_desc_context(
+                obj, country_code)
+
+        for q_id, score in scores.items():
+            new_score = self._recalculate_score(
+                score, data, questions, section, country_code,
+                is_art10_nat_desc, descriptor_obj, muids)
+
+            if new_score is None:
+                continue
+
+            data[q_id] = new_score
+            new_overall_score += getattr(new_score, 'weighted_score', 0)
+
+        data['OverallScore'] = new_overall_score
+        obj.saved_assessment_data._p_changed = True
 
     def recalculate_scores(self):
         """recalculate_scores"""
@@ -539,95 +700,33 @@ class AdminScoring(BaseComplianceView, AssessmentDataMixin):
             region_code, descr_id, article_title
         )
 
-        score_last_change = []
+        for (question_id, option, answer, score, score_title,
+             row_last_change) in self._iter_score_rows(
+                data, article_title, d_obj, muids, CONCLUSIONS):
+            yield (
+                country_code, country_name, region_code, region_name,
+                d_obj.id, d_obj.title,
+                article_title, question_id, option, answer,
+                score, score_title, state, row_last_change)
 
-        for k, val in data.items():
-            if not val:
-                continue
+        for (article_id, question_id, label, val,
+             row_last_change) in self._iter_summary_rows(data):
+            yield (
+                country_code, country_name, region_code, region_name,
+                d_obj.id, d_obj.title,
+                article_id, question_id, label, val,
+                '', '', state, row_last_change)
 
-            if '_Score' in k:
-                last_change_name = LAST_UPDATE.format(article_title,
-                                                              val.question.id)
-                last_change = data.get(last_change_name, '')
-                score_last_change.append(last_change)
-                last_change = last_change and last_change.isoformat() or ''
+        for (article_id, question_id, label, val,
+             row_last_change) in self._iter_text_rows(
+                data, ASSESSMENT_SUMMARY):
+            yield (
+                country_code, country_name, region_code, region_name,
+                d_obj.id, d_obj.title,
+                article_id, question_id, label, val,
+                '', '', state, row_last_change)
 
-                for i, v in enumerate(val.values):
-                    options = ([o.title
-                                for o in val.question.get_assessed_elements(
-                                    d_obj, muids=muids)] or [ALL_CRITERIA])
-
-                    try:
-                        option = options[i]
-                    except IndexError:
-                        continue
-                        option = 'ERROR with options: {} / index: {}'.format(
-                            ', '.join(options), i
-                        )
-
-                    answer = val.question.answers[v]
-                    score = val.question.scores[v]
-                    score_title = CONCLUSIONS[score]
-
-                    yield (
-                        country_code, country_name, region_code, region_name,
-                        d_obj.id, d_obj.title,
-                        article_title, val.question.id, option, answer,
-                        score, score_title, state, last_change)
-
-            elif '_Summary' in k:
-                article_id, question_id, _ = k.split('_')
-                last_change_name = LAST_UPDATE.format(article_id,
-                                                              question_id)
-                last_change = data.get(last_change_name, '')
-                last_change = last_change and last_change.isoformat() or ''
-
-                yield (country_code, country_name, region_code, region_name,
-                       d_obj.id, d_obj.title,
-                       article_id, question_id, 'Summary', val,
-                       '', '', state, last_change)
-
-            elif '_assessment_summary' in k:
-                article_id, _, __ = k.split('_')
-                last_change_name = ASSESS_SUMMARY_LAST_UPD.format(
-                    article_id
-                )
-                last_change = data.get(last_change_name, '')
-                last_change = last_change and last_change.isoformat() or ''
-
-                yield (country_code, country_name, region_code, region_name,
-                       d_obj.id, d_obj.title,
-                       article_id, ' ', ASSESSMENT_SUMMARY, val,
-                       '', '', state, last_change)
-
-            elif '_recommendations' in k:
-                article_id, _ = k.split('_')
-                last_change_name = ASSESS_SUMMARY_LAST_UPD.format(
-                    article_id
-                )
-                last_change = data.get(last_change_name, '')
-                last_change = last_change and last_change.isoformat() or ''
-
-                yield (country_code, country_name, region_code, region_name,
-                       d_obj.id, d_obj.title,
-                       article_id, '', 'Recommendations', val,
-                       '', '', state, last_change)
-
-            elif '_progress' in k:
-                article_id, _ = k.split('_')
-                last_change_name = ASSESS_SUMMARY_LAST_UPD.format(
-                    article_id
-                )
-                last_change = data.get(last_change_name, '')
-                last_change = last_change and last_change.isoformat() or ''
-
-                yield (country_code, country_name, region_code, region_name,
-                       d_obj.id, d_obj.title,
-                       article_id, '', 'Progress', val,
-                       '', '', state, last_change)
-
-        score_last_change = [_f for _f in score_last_change if _f]
-        last_change = score_last_change and max(score_last_change) or ''
+        last_change = self._max_score_last_change(data, article_title)
         last_change = last_change and last_change.isoformat() or ''
 
         phases = list(phase_overall_scores.article_weights.values())[0].keys()
@@ -708,99 +807,33 @@ class AdminScoring(BaseComplianceView, AssessmentDataMixin):
             country_code, article_title
         )
 
-        score_last_change = []
+        for (question_id, option, answer, score, score_title,
+             row_last_change) in self._iter_score_rows(
+                data, article_title, d_obj, muids, CONCLUSIONS_2022):
+            yield (
+                country_code, country_name, region_code, region_name,
+                d_obj.id, d_obj.title,
+                article_title, question_id, option, answer,
+                score, score_title, state, row_last_change)
 
-        for k, val in data.items():
-            if not val:
-                continue
+        for (article_id, question_id, label, val,
+             row_last_change) in self._iter_summary_rows(data):
+            yield (
+                country_code, country_name, region_code, region_name,
+                d_obj.id, d_obj.title,
+                article_id, question_id, label, val,
+                '', '', state, row_last_change)
 
-            if '_Score' in k:
-                last_change_name = LAST_UPDATE.format(article_title,
-                                                              val.question.id)
-                last_change = data.get(last_change_name, '')
-                score_last_change.append(last_change)
-                last_change = last_change and last_change.isoformat() or ''
+        for (article_id, question_id, label, val,
+             row_last_change) in self._iter_text_rows(
+                data, 'Assessment conclusions'):
+            yield (
+                country_code, country_name, region_code, region_name,
+                d_obj.id, d_obj.title,
+                article_id, question_id, label, val,
+                '', '', state, row_last_change)
 
-                for i, v in enumerate(val.values):
-                    options = ([o.title
-                                for o in val.question.get_assessed_elements(
-                                    d_obj, muids=muids)] or [ALL_CRITERIA])
-
-                    # TODO IndexError: list index out of range
-                    # investigate this
-                    # Possible cause of error: D9C2 was removed and some old
-                    # questions have answered it
-                    try:
-                        option = options[i]
-                    except IndexError:
-                        continue
-                        option = 'ERROR with options: {} / index: {}'.format(
-                            ', '.join(options), i
-                        )
-
-                    answer = val.question.answers[v]
-                    score = val.question.scores[v]
-                    score_title = CONCLUSIONS_2022[score]
-
-                    yield (
-                        country_code, country_name, region_code, region_name,
-                        d_obj.id, d_obj.title,
-                        article_title, val.question.id, option, answer,
-                        score, score_title, state, last_change)
-
-            elif '_Summary' in k:
-                article_id, question_id, _ = k.split('_')
-                last_change_name = LAST_UPDATE.format(article_id,
-                                                              question_id)
-                last_change = data.get(last_change_name, '')
-                last_change = last_change and last_change.isoformat() or ''
-
-                yield (country_code, country_name, region_code, region_name,
-                       d_obj.id, d_obj.title,
-                       article_id, question_id, 'Summary', val,
-                       '', '', state, last_change)
-
-            elif '_assessment_summary' in k:
-                article_id, _, __ = k.split('_')
-                last_change_name = ASSESS_SUMMARY_LAST_UPD.format(
-                    article_id
-                )
-                last_change = data.get(last_change_name, '')
-                last_change = last_change and last_change.isoformat() or ''
-
-                yield (country_code, country_name, region_code, region_name,
-                       d_obj.id, d_obj.title,
-                       article_id, ' ', 'Assessment conclusions', val,
-                       '', '', state, last_change)
-
-            elif '_recommendations' in k:
-                article_id, _ = k.split('_')
-                last_change_name = ASSESS_SUMMARY_LAST_UPD.format(
-                    article_id
-                )
-                last_change = data.get(last_change_name, '')
-                last_change = last_change and last_change.isoformat() or ''
-
-                yield (country_code, country_name, region_code, region_name,
-                       d_obj.id, d_obj.title,
-                       article_id, '', 'Recommendations', val,
-                       '', '', state, last_change)
-
-            elif '_progress' in k:
-                article_id, _ = k.split('_')
-                last_change_name = ASSESS_SUMMARY_LAST_UPD.format(
-                    article_id
-                )
-                last_change = data.get(last_change_name, '')
-                last_change = last_change and last_change.isoformat() or ''
-
-                yield (country_code, country_name, region_code, region_name,
-                       d_obj.id, d_obj.title,
-                       article_id, '', 'Progress', val,
-                       '', '', state, last_change)
-
-        score_last_change = [_f for _f in score_last_change if _f]
-        last_change = score_last_change and max(score_last_change) or ''
+        last_change = self._max_score_last_change(data, article_title)
         last_change = last_change and last_change.isoformat() or ''
 
         phases = list(
@@ -846,86 +879,25 @@ class AdminScoring(BaseComplianceView, AssessmentDataMixin):
         phase_overall_scores = self._setup_phase_overall_scores(
             phase_overall_scores, data, article_title)
 
-        score_last_change = []
+        for (question_id, option, answer, score, score_title,
+             row_last_change) in self._iter_score_rows(
+                data, article_title, d_obj, muids, CONCLUSIONS):
+            yield (country_code, country_title, article_title,
+                   question_id, option, answer, score, score_title,
+                   state, row_last_change)
 
-        for k, val in data.items():
-            if not val:
-                continue
+        for (article_id, question_id, label, val,
+             row_last_change) in self._iter_summary_rows(data):
+            yield (country_code, country_title, article_id, question_id,
+                   label, val, '', '', state, row_last_change)
 
-            if '_Score' in k:
-                last_change_name = LAST_UPDATE.format(article_title,
-                                                              val.question.id)
-                last_change = data.get(last_change_name, '')
-                score_last_change.append(last_change)
-                last_change = last_change and last_change.isoformat() or ''
+        for (article_id, question_id, label, val,
+             row_last_change) in self._iter_text_rows(
+                data, ASSESSMENT_SUMMARY):
+            yield (country_code, country_title, article_id, question_id,
+                   label, val, '', '', state, row_last_change)
 
-                for i, v in enumerate(val.values):
-                    options = ([o.title
-                                for o in val.question.get_assessed_elements(
-                                    d_obj, muids=muids)] or [ALL_CRITERIA])
-
-                    # TODO IndexError: list index out of range
-                    # investigate this
-                    # Possible cause of error: D9C2 was removed and some old
-                    # questions have answered it
-                    try:
-                        option = options[i]
-                    except IndexError:
-                        continue
-
-                    answer = val.question.answers[v]
-                    score = val.question.scores[v]
-                    score_title = CONCLUSIONS[score]
-
-                    yield (country_code, country_title, article_title,
-                           val.question.id, option, answer, score, score_title,
-                           state, last_change)
-
-            elif '_Summary' in k:
-                article_id, question_id, _ = k.split('_')
-                last_change_name = LAST_UPDATE.format(article_id,
-                                                              question_id)
-                last_change = data.get(last_change_name, '')
-                last_change = last_change and last_change.isoformat() or ''
-
-                yield (country_code, country_title, article_id, question_id,
-                       'Summary', val, '', '', state, last_change)
-
-            elif '_assessment_summary' in k:
-                article_id, _, __ = k.split('_')
-                last_change_name = ASSESS_SUMMARY_LAST_UPD.format(
-                    article_id
-                )
-                last_change = data.get(last_change_name, '')
-                last_change = last_change and last_change.isoformat() or ''
-
-                yield (country_code, country_title, article_id, '',
-                       ASSESSMENT_SUMMARY, val, '', '', state, last_change)
-
-            elif '_recommendations' in k:
-                article_id, _ = k.split('_')
-                last_change_name = ASSESS_SUMMARY_LAST_UPD.format(
-                    article_id
-                )
-                last_change = data.get(last_change_name, '')
-                last_change = last_change and last_change.isoformat() or ''
-
-                yield (country_code, country_title, article_id, '',
-                       'Recommendations', val, '', '', state, last_change)
-
-            elif '_progress' in k:
-                article_id, _ = k.split('_')
-                last_change_name = ASSESS_SUMMARY_LAST_UPD.format(
-                    article_id
-                )
-                last_change = data.get(last_change_name, '')
-                last_change = last_change and last_change.isoformat() or ''
-
-                yield (country_code, country_title, article_id, '',
-                       'Progress', val, '', '', state, last_change)
-
-        score_last_change = [_f for _f in score_last_change if _f]
-        last_change = score_last_change and max(score_last_change) or ''
+        last_change = self._max_score_last_change(data, article_title)
         last_change = last_change and last_change.isoformat() or ''
 
         overall_concl, score = phase_overall_scores.get_overall_score(
@@ -967,87 +939,25 @@ class AdminScoring(BaseComplianceView, AssessmentDataMixin):
         phase_overall_scores = self._setup_phase_overall_scores(
             phase_overall_scores, data, article_title)
 
-        score_last_change = []
+        for (question_id, option, answer, score, score_title,
+             row_last_change) in self._iter_score_rows(
+                data, article_title, d_obj, muids, CONCLUSIONS_2022):
+            yield (country_code, country_title, article_title,
+                   question_id, option, answer, score, score_title,
+                   state, row_last_change)
 
-        for k, val in data.items():
-            if not val:
-                continue
+        for (article_id, question_id, label, val,
+             row_last_change) in self._iter_summary_rows(data):
+            yield (country_code, country_title, article_id, question_id,
+                   label, val, '', '', state, row_last_change)
 
-            if '_Score' in k:
-                last_change_name = LAST_UPDATE.format(article_title,
-                                                              val.question.id)
-                last_change = data.get(last_change_name, '')
-                score_last_change.append(last_change)
-                last_change = last_change and last_change.isoformat() or ''
+        for (article_id, question_id, label, val,
+             row_last_change) in self._iter_text_rows(
+                data, 'Assessment conclusions'):
+            yield (country_code, country_title, article_id, question_id,
+                   label, val, '', '', state, row_last_change)
 
-                for i, v in enumerate(val.values):
-                    options = ([o.title
-                                for o in val.question.get_assessed_elements(
-                                    d_obj, muids=muids)] or [ALL_CRITERIA])
-
-                    # TODO IndexError: list index out of range
-                    # investigate this
-                    # Possible cause of error: D9C2 was removed and some old
-                    # questions have answered it
-                    try:
-                        option = options[i]
-                    except IndexError:
-                        continue
-
-                    answer = val.question.answers[v]
-                    score = val.question.scores[v]
-                    score_title = CONCLUSIONS_2022[score]
-
-                    yield (country_code, country_title, article_title,
-                           val.question.id, option, answer, score, score_title,
-                           state, last_change)
-
-            elif '_Summary' in k:
-                article_id, question_id, _ = k.split('_')
-                last_change_name = LAST_UPDATE.format(article_id,
-                                                              question_id)
-                last_change = data.get(last_change_name, '')
-                last_change = last_change and last_change.isoformat() or ''
-
-                yield (country_code, country_title, article_id, question_id,
-                       'Summary', val, '', '', state, last_change)
-
-            elif '_assessment_summary' in k:
-                article_id, _, __ = k.split('_')
-                last_change_name = ASSESS_SUMMARY_LAST_UPD.format(
-                    article_id
-                )
-                last_change = data.get(last_change_name, '')
-                last_change = last_change and last_change.isoformat() or ''
-
-                yield (country_code, country_title, article_id, '',
-                       'Assessment conclusions', val,
-                       '', '', state, last_change)
-
-            elif '_recommendations' in k:
-                article_id, _ = k.split('_')
-                last_change_name = ASSESS_SUMMARY_LAST_UPD.format(
-                    article_id
-                )
-                last_change = data.get(last_change_name, '')
-                last_change = last_change and last_change.isoformat() or ''
-
-                yield (country_code, country_title, article_id, '',
-                       'Recommendations', val, '', '', state, last_change)
-
-            elif '_progress' in k:
-                article_id, _ = k.split('_')
-                last_change_name = ASSESS_SUMMARY_LAST_UPD.format(
-                    article_id
-                )
-                last_change = data.get(last_change_name, '')
-                last_change = last_change and last_change.isoformat() or ''
-
-                yield (country_code, country_title, article_id, '',
-                       'Progress', val, '', '', state, last_change)
-
-        score_last_change = [_f for _f in score_last_change if _f]
-        last_change = score_last_change and max(score_last_change) or ''
+        last_change = self._max_score_last_change(data, article_title)
         last_change = last_change and last_change.isoformat() or ''
 
         overall_concl, score = phase_overall_scores.get_overall_score(
@@ -1074,90 +984,27 @@ class AdminScoring(BaseComplianceView, AssessmentDataMixin):
         region_title = obj.aq_parent.aq_parent.title
         d_obj = self.descriptor_obj(descr.id.upper())
         data = obj.saved_assessment_data.last()
-        score_last_change = []
+        for (question_id, option, answer, score, score_title,
+             row_last_change) in self._iter_score_rows(
+                data, article_title, d_obj, [], CONCLUSIONS):
+            yield (region_code, region_title, d_obj.id, d_obj.title,
+                   article_title, question_id, option, answer,
+                   score, score_title, state, row_last_change)
 
-        for k, val in data.items():
-            if not val:
-                continue
+        for (article_id, question_id, label, val,
+             row_last_change) in self._iter_summary_rows(data):
+            yield (region_code, region_title, d_obj.id, d_obj.title,
+                   article_id, question_id, label, val,
+                   '', '', state, row_last_change)
 
-            if '_Score' in k:
-                last_change_name = LAST_UPDATE.format(article_title,
-                                                              val.question.id)
-                last_change = data.get(last_change_name, '')
-                score_last_change.append(last_change)
-                last_change = last_change and last_change.isoformat() or ''
+        for (article_id, question_id, label, val,
+             row_last_change) in self._iter_text_rows(
+                data, ASSESSMENT_SUMMARY):
+            yield (region_code, region_title, d_obj.id, d_obj.title,
+                   article_id, question_id, label, val,
+                   '', '', state, row_last_change)
 
-                for i, v in enumerate(val.values):
-                    options = ([o.title
-                                for o in val.question.get_assessed_elements(
-                                    d_obj, muids=[])] or [ALL_CRITERIA])
-
-                    # TODO IndexError: list index out of range
-                    # investigate this
-                    # Possible cause of error: D9C2 was removed and some old
-                    # questions have answered it
-                    try:
-                        option = options[i]
-                    except IndexError:
-                        continue
-
-                    answer = val.question.answers[v]
-                    score = val.question.scores[v]
-                    score_title = CONCLUSIONS[score]
-
-                    yield (region_code, region_title, d_obj.id, d_obj.title,
-                           article_title, val.question.id, option, answer,
-                           score, score_title, state, last_change)
-
-            elif '_Summary' in k:
-                article_id, question_id, _ = k.split('_')
-                last_change_name = LAST_UPDATE.format(article_id,
-                                                              question_id)
-                last_change = data.get(last_change_name, '')
-                last_change = last_change and last_change.isoformat() or ''
-
-                yield (region_code, region_title, d_obj.id, d_obj.title,
-                       article_id, question_id, 'Summary', val,
-                       '', '', state, last_change)
-
-            elif '_assessment_summary' in k:
-                article_id, _, __ = k.split('_')
-                last_change_name = ASSESS_SUMMARY_LAST_UPD.format(
-                    article_id
-                )
-                last_change = data.get(last_change_name, '')
-                last_change = last_change and last_change.isoformat() or ''
-
-                yield (region_code, region_title, d_obj.id, d_obj.title,
-                       article_id, '', ASSESSMENT_SUMMARY, val,
-                       '', '', state, last_change)
-
-            elif '_recommendations' in k:
-                article_id, _ = k.split('_')
-                last_change_name = ASSESS_SUMMARY_LAST_UPD.format(
-                    article_id
-                )
-                last_change = data.get(last_change_name, '')
-                last_change = last_change and last_change.isoformat() or ''
-
-                yield (region_code, region_title, d_obj.id, d_obj.title,
-                       article_id, '', 'Recommendations', val,
-                       '', '', state, last_change)
-
-            elif '_progress' in k:
-                article_id, _ = k.split('_')
-                last_change_name = ASSESS_SUMMARY_LAST_UPD.format(
-                    article_id
-                )
-                last_change = data.get(last_change_name, '')
-                last_change = last_change and last_change.isoformat() or ''
-
-                yield (region_code, region_title, d_obj.id, d_obj.title,
-                       article_id, '', 'Progress', val,
-                       '', '', state, last_change)
-
-        score_last_change = [_f for _f in score_last_change if _f]
-        last_change = score_last_change and max(score_last_change) or ''
+        last_change = self._max_score_last_change(data, article_title)
         last_change = last_change and last_change.isoformat() or ''
 
         coherence_data = self.get_coherence_data(
@@ -1185,22 +1032,24 @@ class AdminScoring(BaseComplianceView, AssessmentDataMixin):
             for i, label in enumerate(labels):
                 worksheet.write(0, i, label)
 
-            x = 0
-
-            for objdata in data:
-                for row in objdata:
-                    x += 1
-
-                    for iv, value in enumerate(row):
-                        if hasattr(value, 'output'):
-                            value = value.output
-
-                        worksheet.write(x, iv, value)
+            self._write_xls_data(worksheet, data)
 
         workbook.close()
         out.seek(0)
 
         return out
+
+    def _write_xls_data(self, worksheet, data):
+        """Write the data rows of one worksheet"""
+
+        x = 0
+
+        for objdata in data:
+            for row in objdata:
+                x += 1
+
+                for iv, value in enumerate(row):
+                    worksheet.write(x, iv, _xls_cell_value(value))
 
     @timeit
     def data_to_xml(self, all_data):

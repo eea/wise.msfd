@@ -95,6 +95,24 @@ def like_pattern(value):
     return '%{}%'.format(like_escape(value))
 
 
+def _format_common_label(value, label):
+    tmpl = '<span title="{}">{}</span>'
+
+    try:
+        html = convertWebIntelligentPlainTextToHtml(label)
+        return tmpl.format(value, html)
+    except UnicodeEncodeError:
+        pass
+    except Exception as e:
+        logger.exception("Error print_value: %r", e)
+        return tmpl.format(value, text_type(label))
+
+    try:
+        return tmpl.format(value, label.encode('utf-8'))
+    except UnicodeEncodeError:
+        return tmpl.format(value.encode('utf-8'), label.encode('utf-8'))
+
+
 def print_value(value):
     """this is only used in search package"""
 
@@ -107,28 +125,9 @@ def print_value(value):
         value = value.strip()
 
         if value in common_labels:
-            tmpl = '<span title="{}">{}</span>'
-            try:
-                html = convertWebIntelligentPlainTextToHtml(
-                    common_labels[value]
-                )
-                ret = tmpl.format(value, html)
-            except UnicodeEncodeError:
-                try:
-                    ret = tmpl.format(value,
-                                      common_labels[value].encode('utf-8'))
-                except UnicodeEncodeError:
-                    ret = tmpl.format(value.encode('utf-8'),
-                                      common_labels[value].encode('utf-8'))
-            except Exception as e:
-                logger.exception("Error print_value: %r", e)
-                ret = tmpl.format(value, text_type(common_labels[value]))
+            return _format_common_label(value, common_labels[value])
 
-            return ret
-
-        html = convertWebIntelligentPlainTextToHtml(value)
-
-        return html
+        return convertWebIntelligentPlainTextToHtml(value)
 
     if isinstance(value, ItemList):
         return value()
@@ -136,13 +135,8 @@ def print_value(value):
     base_values = string_types + (int, float, datetime.datetime, list)
 
     if not isinstance(value, base_values):
-
         # right now we're not showing complex, table-like values
-        # Activate below to show tables
-        # return self.value_template(item=value)
-
         return None
-        # return '&lt;hidden&gt;'
 
     return value
 
@@ -190,34 +184,46 @@ def print_value_xls(value, fieldname):
     return value
 
 
+def _field_is_blacklisted(key):
+    return any(bit in key for bit in BLACKLIST)
+
+
+def _sorted_fields_from_source(obj, fields):
+    """Return fields sorted by their definition order in the source"""
+
+    res = []
+    source = getsource(obj.__class__)
+
+    for line in source.split('\n'):
+        split = line.split(' = ')
+
+        if len(split) != 2:
+            continue
+
+        name = split[0].strip()
+
+        if name in fields:
+            res.append(name)
+
+    return res
+
+
 def get_obj_fields(obj, use_blacklist=True, whitelist=None):
     """get_obj_fields"""
     whitelist = whitelist or []
     whitelist = getattr(obj, 'whitelist', whitelist)
-    fields = []
 
     try:
         mapper = inspect(obj)
         keys = [c.key for c in mapper.attrs]  # forgo sorted use
     except Exception:  # NoInspectionAvailable
-        keys = [k for k in obj.keys()]
-
-        return keys
+        return [k for k in obj.keys()]
 
     if use_blacklist:
-        for key in keys:
-            if key in whitelist:
-                fields.append(key)
-
-                continue
-            flag = False
-
-            for bit in BLACKLIST:
-                if bit in key:
-                    flag = True
-
-            if not flag:
-                fields.append(key)
+        fields = [
+            key for key in keys
+            if key in whitelist or not _field_is_blacklisted(key)
+        ]
     else:
         fields = keys
 
@@ -226,18 +232,7 @@ def get_obj_fields(obj, use_blacklist=True, whitelist=None):
     # python 2.7. there's no easy way to achieve this without a metaclass, so
     # we'll just hack it.
 
-    res = []
-    source = getsource(obj.__class__)
-
-    for line in source.split('\n'):
-        split = line.split(' = ')
-
-        if len(split) == 2:
-            name, value = split
-            name = name.strip()
-
-            if name in fields:
-                res.append(name)
+    res = _sorted_fields_from_source(obj, fields)
 
     # second strategy, go for the table
 

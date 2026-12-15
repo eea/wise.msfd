@@ -98,22 +98,45 @@ AssessmentRow = namedtuple('AssessmentRow',
                            ])
 
 
+def _target_crit_val(question, element):
+    """Return the criteria value of a question using targets"""
+
+    use_crit = question.use_criteria
+
+    if use_crit == 'all-targets':
+        return element.title
+
+    if use_crit == '2018-targets' and element.year == '2018':
+        return element.title
+
+    if use_crit == '2024-targets' and element.year == '2024':
+        return element.title
+
+    return ''
+
+
+def _use_crit_val(question, crit, is_prim):
+    """Return the criteria id if the question's use_criteria allows it"""
+
+    use_crit = question.use_criteria
+
+    if use_crit in ('all', 'all-and-descriptor'):
+        return crit
+
+    if is_prim and use_crit == 'primary':
+        return crit
+
+    if not is_prim and use_crit == 'secondary':
+        return crit
+
+    return ''
+
+
 def get_crit_val(question, element, descriptor):
     """ Get the criteria value to be shown in the assessment data 2018 table
     """
-    use_crit = question.use_criteria
-
-    if 'targets' in use_crit:
-        if use_crit == 'all-targets':
-            return element.title
-
-        if use_crit == '2018-targets' and element.year == '2018':
-            return element.title
-
-        if use_crit == '2024-targets' and element.year == '2024':
-            return element.title
-
-        return ''
+    if 'targets' in question.use_criteria:
+        return _target_crit_val(question, element)
 
     if question.id != 'A08Q3' and (
             hasattr(element, 'is_descriptor') and element.is_descriptor()):
@@ -128,120 +151,157 @@ def get_crit_val(question, element, descriptor):
             and crit not in ('D1C1', 'D1C2'):
         return crit
 
-    if use_crit == 'all':
-        return crit
-
-    if use_crit == 'all-and-descriptor':
-        return crit
-
-    if is_prim and use_crit == 'primary':
-        return crit
-
-    if not is_prim and use_crit == 'secondary':
-        return crit
-
-    return ''
+    return _use_crit_val(question, crit, is_prim)
 
 
-def format_assessment_data(article, elements, questions, muids, data,
-                           descriptor, article_weights, self):
-    """ Builds a data structure suitable for display in a template
+def _no_criteria_field_title(article):
+    """Return the field title used when a question has no elements"""
 
-    This is used to generate the assessment data overview table for 2018
+    if article in ('Art10-2024', 'Art10'):
+        field_title = u'All targets'
+    else:
+        field_title = u'All criteria'
 
-    TODO: this is doing too much. Need to be simplified and refactored.
-    """
-    answers = []
-    phases = article_weights[article].keys()
-    phase_overall_scores = OverallScores(article_weights, article)
-    descr_id = hasattr(descriptor, 'id') and descriptor.id or descriptor
+    if article in ('Art13', 'Art14', 'Art1314CrossCutting',
+                   'Art13Completeness', 'Art14Completeness'):
+        field_title = u'Response options'
 
-    for question in questions:
-        values = []
-        choices = dict(enumerate(question.answers))
-        q_scores = question.scores
-        q_klass = question.klass
+    return field_title
 
-        if question.use_criteria == 'none':
-            if self.article in ('Art10-2024', 'Art10'):
-                field_title = u'All targets'
-            else:
-                field_title = u'All criteria'
 
-            if self.article in ('Art13', 'Art14', 'Art1314CrossCutting',
-                                'Art13Completeness', 'Art14Completeness'):
-                field_title = u'Response options'
+def _no_criteria_value(article, question, data):
+    """Return the display value of a question without assessed elements"""
 
-            field_name = '{}_{}'.format(article, question.id)
+    field_title = _no_criteria_field_title(article)
+    choices = dict(enumerate(question.answers))
+    q_scores = question.scores
+    field_name = '{}_{}'.format(article, question.id)
+    color_index = 0
+    label = 'Not filled in'
+    v = data.get(field_name, None)
+
+    if v is not None:
+        label = choices[v]
+        color_index = ANSWERS_COLOR_TABLE[q_scores[v]]
+
+    return (label, color_index, field_title)
+
+
+def _no_criteria_value_2022(article, question, data):
+    """Return the 2022 display value of a question without elements"""
+
+    field_title = u'All criteria'
+
+    if article in ('Art13', 'Art14', 'Art1314CrossCutting',
+                   'Art13Completeness', 'Art14Completeness'):
+        field_title = u'Response options'
+
+    choices = dict(enumerate(question.answers))
+    q_scores = question.scores
+    field_name = '{}_{}'.format(article, question.id)
+    color_index = 0
+    label = 'Not filled in'
+    v = data.get(field_name, None)
+
+    if v is not None:
+        # option no longer exists, we have to default to the last
+        # available option
+        try:
+            label = choices[v]
+        except Exception:
+            label = choices[-1]
+
+        color_index = ANSWERS_COLOR_TABLE[q_scores[v]]
+
+    return (label, color_index, field_title)
+
+
+def _element_value(article, question, element, data, descriptor):
+    """Return the display value of one assessed element of a question"""
+
+    choices = dict(enumerate(question.answers))
+    q_scores = question.scores
+    field_name = '{}_{}_{}'.format(article, question.id, element.id)
+
+    color_index = 0
+    label = u'{}: Not filled in'.format(element.title)
+
+    v = data.get(field_name, None)
+
+    if v is not None:
+        label = u'{}: {}'.format(element.title, choices[v])
+        try:
+            color_index = ANSWERS_COLOR_TABLE[q_scores[v]]
+        except Exception:
+            logger.exception('Invalid color table')
             color_index = 0
-            label = 'Not filled in'
-            v = data.get(field_name, None)
+            # label = 'Invalid color table'
 
-            if v is not None:
-                label = choices[v]
-                color_index = ANSWERS_COLOR_TABLE[q_scores[v]]
+    return (
+        label,
+        color_index,
+        get_crit_val(question, element, descriptor)
+    )
 
-            value = (label, color_index, field_title)
-            values.append(value)
-        else:
-            for element in elements:
-                field_name = '{}_{}_{}'.format(
-                    article, question.id, element.id
-                )
 
-                color_index = 0
-                label = u'{}: Not filled in'.format(element.title)
+def _question_values(article, question, elements, data, descriptor):
+    """Return the display values of the questions' answers"""
 
-                v = data.get(field_name, None)
+    if question.use_criteria == 'none':
+        return [_no_criteria_value(article, question, data)]
 
-                if v is not None:
-                    label = u'{}: {}'.format(element.title, choices[v])
-                    try:
-                        color_index = ANSWERS_COLOR_TABLE[q_scores[v]]
-                    except Exception:
-                        logger.exception('Invalid color table')
-                        color_index = 0
-                        # label = 'Invalid color table'
+    return [
+        _element_value(article, question, element, data, descriptor)
+        for element in elements
+    ]
 
-                value = (
-                    label,
-                    color_index,
-                    get_crit_val(question, element, descriptor)
-                )
 
-                values.append(value)
+def _question_values_2022(article, question, elements, data, descriptor):
+    """Return the 2022 display values of the questions' answers"""
 
-        summary_title = '{}_{}_Summary'.format(article, question.id)
-        summary = getattr(data.get(summary_title), 'output', '') or ''
+    if question.use_criteria == 'none':
+        return [_no_criteria_value_2022(article, question, data)]
 
-        sn = '{}_{}_Score'.format(article, question.id)
-        score = data.get(sn, {})
+    return [
+        _element_value(article, question, element, data, descriptor)
+        for element in elements
+    ]
 
-        conclusion = getattr(score, 'conclusion', '')
-        score_value = getattr(score, 'score_value', 0)
 
-        conclusion_color = CONCLUSION_COLOR_TABLE[score_value]
+def _question_score(question, data, article, descr_id, phase_overall_scores):
+    """Return the (summary, conclusion, color, score) of a question and
+    accumulate its score into its phase`
 
-        weighted_score = getattr(score, 'final_score', 0)
-        q_weight = getattr(score, 'weight',
-                           float(question.score_weights.get(descr_id, 0)))
-        max_weighted_score = q_weight
-        is_not_relevant = getattr(score, 'is_not_relevant', False)
+    TODO: improve naming
+    """
+    summary_title = '{}_{}_Summary'.format(article, question.id)
+    summary = getattr(data.get(summary_title), 'output', '') or ''
 
-        # is_not_relevant is True if all answered options are 'Not relevant'
-        # maximum overall score is incremented if the is_not_relevant is False
-        if not is_not_relevant:
-            p_score = getattr(phase_overall_scores, q_klass)
-            p_score['score'] += weighted_score
-            p_score['max_score'] += max_weighted_score
+    sn = '{}_{}_Score'.format(article, question.id)
+    score = data.get(sn, {})
 
-        qr = AssessmentRow(question.definition, summary, conclusion,
-                           conclusion_color, score, values)
-        answers.append(qr)
+    conclusion = getattr(score, 'conclusion', '')
+    score_value = getattr(score, 'score_value', 0)
 
-    # assessment summary and recommendations
-    assess_sum = data.get('%s_assessment_summary' % article)
-    recommend = data.get('%s_recommendations' % article)
+    conclusion_color = CONCLUSION_COLOR_TABLE[score_value]
+
+    weighted_score = getattr(score, 'final_score', 0)
+    q_weight = getattr(score, 'weight',
+                       float(question.score_weights.get(descr_id, 0)))
+    is_not_relevant = getattr(score, 'is_not_relevant', False)
+
+    # is_not_relevant is True if all answered options are 'Not relevant'
+    # maximum overall score is incremented if the is_not_relevant is False
+    if not is_not_relevant:
+        p_score = getattr(phase_overall_scores, question.klass)
+        p_score['score'] += weighted_score
+        p_score['max_score'] += q_weight
+
+    return summary, conclusion, conclusion_color, score
+
+
+def _set_phase_scores(phase_overall_scores, phases, article):
+    """Set the conclusion and color based on the score for each phase"""
 
     for phase in phases:
         # set the conclusion and color based on the score for each phase
@@ -263,16 +323,80 @@ def format_assessment_data(article, elements, questions, muids, data,
         phase_scores['color'] = \
             CONCLUSION_COLOR_TABLE[get_range_index(phase_score)]
 
+
+def _set_phase_scores_2022(phase_overall_scores, phases, article):
+    """Set the 2022 conclusion and color based on the score of each phase"""
+
+    for phase in phases:
+        # set the conclusion and color based on the score for each phase
+        phase_scores = getattr(phase_overall_scores, phase)
+        phase_score = phase_overall_scores.get_score_for_phase(phase)
+
+        if (phase == 'consistency' and article == 'Art9'
+                or phase_scores['max_score'] == 0):
+            phase_scores['conclusion'] = ('-', NOT_RELEVANT_2)
+            phase_scores['color'] = 0
+            continue
+
+        if phase == 'consistency' and phase_scores['score'] == 0:
+            phase_scores['conclusion'] = (0, 'Not consistent')
+            phase_scores['color'] = 3
+            continue
+
+        phase_scores['conclusion'] = get_overall_conclusion_2022(phase_score)
+        phase_scores['color'] = \
+            CONCLUSION_COLOR_TABLE[get_range_index_2022(phase_score)]
+
+
+def _override_regional_scores(view, phase_overall_scores, article,
+                              completeness=True):
+    """Override the coherence score with the regional descriptor score"""
+
     # for national descriptors and primary articles (Art 8, 9, 10)
     # override the coherence score with the score from regional descriptors
-    if self.section == 'national-descriptors' and self.is_primary_article:
-        phase_overall_scores.coherence = self.get_coherence_data(
-            self.country_region_code, self.descriptor, article
+    if view.section != 'national-descriptors' or not view.is_primary_article:
+        return
+
+    phase_overall_scores.coherence = view.get_coherence_data(
+        view.country_region_code, view.descriptor, article
+    )
+    if completeness:
+        phase_overall_scores.completeness = view.get_completeness_data(
+            view.country_code
         )
-        if self.year != '2024':
-            phase_overall_scores.completeness = self.get_completeness_data(
-                self.country_code
-            )
+
+
+def format_assessment_data(article, elements, questions, muids, data,
+                           descriptor, article_weights, self):
+    """ Builds a data structure suitable for display in a template
+
+    This is used to generate the assessment data overview table for 2018
+
+    TODO: this is doing too much. Need to be simplified and refactored.
+    """
+    answers = []
+    phases = article_weights[article].keys()
+    phase_overall_scores = OverallScores(article_weights, article)
+    descr_id = hasattr(descriptor, 'id') and descriptor.id or descriptor
+
+    for question in questions:
+        values = _question_values(
+            article, question, elements, data, descriptor)
+        summary, conclusion, conclusion_color, score = _question_score(
+            question, data, article, descr_id, phase_overall_scores)
+
+        qr = AssessmentRow(question.definition, summary, conclusion,
+                           conclusion_color, score, values)
+        answers.append(qr)
+
+    # assessment summary and recommendations
+    assess_sum = data.get('%s_assessment_summary' % article)
+    recommend = data.get('%s_recommendations' % article)
+
+    _set_phase_scores(phase_overall_scores, phases, article)
+    _override_regional_scores(
+        self, phase_overall_scores, article,
+        completeness=self.year != '2024')
 
     # the overall score and conclusion for the whole article 2018
     overall_score_val, overall_score = phase_overall_scores.\
@@ -309,86 +433,10 @@ def format_assessment_data_2022(article, elements, questions, muids, data,
     descr_id = hasattr(descriptor, 'id') and descriptor.id or descriptor
 
     for question in questions:
-        values = []
-        choices = dict(enumerate(question.answers))
-        q_scores = question.scores
-        q_klass = question.klass
-
-        if question.use_criteria == 'none':
-            field_title = u'All criteria'
-            if article in ('Art13', 'Art14', 'Art1314CrossCutting',
-                           'Art13Completeness', 'Art14Completeness'):
-                field_title = u'Response options'
-
-            field_name = '{}_{}'.format(article, question.id)
-            color_index = 0
-            label = 'Not filled in'
-            v = data.get(field_name, None)
-
-            if v is not None:
-                # option no longer exists, we have to default to the last
-                # available option
-                try:
-                    label = choices[v]
-                except Exception:
-                    label = choices[-1]
-
-                color_index = ANSWERS_COLOR_TABLE[q_scores[v]]
-
-            value = (label, color_index, field_title)
-            values.append(value)
-        else:
-            for element in elements:
-                field_name = '{}_{}_{}'.format(
-                    article, question.id, element.id
-                )
-
-                color_index = 0
-                label = u'{}: Not filled in'.format(element.title)
-
-                v = data.get(field_name, None)
-
-                if v is not None:
-                    label = u'{}: {}'.format(element.title, choices[v])
-                    try:
-                        color_index = ANSWERS_COLOR_TABLE[q_scores[v]]
-                    except Exception:
-                        logger.exception('Invalid color table')
-                        color_index = 0
-                        # label = 'Invalid color table'
-
-                value = (
-                    label,
-                    color_index,
-                    get_crit_val(question, element, descriptor)
-                )
-
-                values.append(value)
-
-        summary_title = '{}_{}_Summary'.format(article, question.id)
-        summary = getattr(data.get(summary_title), 'output', '') or ''
-
-        sn = '{}_{}_Score'.format(article, question.id)
-        score = data.get(sn, {})
-
-        conclusion = getattr(score, 'conclusion', '')
-        score_value = getattr(score, 'score_value', 0)
-
-        conclusion_color = CONCLUSION_COLOR_TABLE[score_value]
-
-        weighted_score = getattr(score, 'final_score', 0)
-        q_weight = getattr(score, 'weight',
-                           float(question.score_weights.get(descr_id, 0)))
-        max_weighted_score = q_weight
-        is_not_relevant = getattr(score, 'is_not_relevant', False)
-
-        # is_not_relevant is True if all answered options are 'Not relevant'
-        # maximum overall score is incremented if the is_not_relevant is False
-
-        if not is_not_relevant:
-            p_score = getattr(phase_overall_scores, q_klass)
-            p_score['score'] += weighted_score
-            p_score['max_score'] += max_weighted_score
+        values = _question_values_2022(
+            article, question, elements, data, descriptor)
+        summary, conclusion, conclusion_color, score = _question_score(
+            question, data, article, descr_id, phase_overall_scores)
 
         qr = AssessmentRow(question.definition, summary, conclusion,
                            conclusion_color, score, values)
@@ -399,35 +447,8 @@ def format_assessment_data_2022(article, elements, questions, muids, data,
     recommend = data.get('%s_recommendations' % article)
     progress = data.get('%s_progress' % article)
 
-    for phase in phases:
-        # set the conclusion and color based on the score for each phase
-        phase_scores = getattr(phase_overall_scores, phase)
-        phase_score = phase_overall_scores.get_score_for_phase(phase)
-
-        if (phase == 'consistency' and article == 'Art9'
-                or phase_scores['max_score'] == 0):
-            phase_scores['conclusion'] = ('-', NOT_RELEVANT_2)
-            phase_scores['color'] = 0
-            continue
-
-        if phase == 'consistency' and phase_scores['score'] == 0:
-            phase_scores['conclusion'] = (0, 'Not consistent')
-            phase_scores['color'] = 3
-            continue
-
-        phase_scores['conclusion'] = get_overall_conclusion_2022(phase_score)
-        phase_scores['color'] = \
-            CONCLUSION_COLOR_TABLE[get_range_index_2022(phase_score)]
-
-    # for national descriptors and primary articles (Art 8, 9, 10)
-    # override the coherence score with the score from regional descriptors
-    if self.section == 'national-descriptors' and self.is_primary_article:
-        phase_overall_scores.coherence = self.get_coherence_data(
-            self.country_region_code, self.descriptor, article
-        )
-        phase_overall_scores.completeness = self.get_completeness_data(
-            self.country_code
-        )
+    _set_phase_scores_2022(phase_overall_scores, phases, article)
+    _override_regional_scores(self, phase_overall_scores, article)
 
     # the overall score and conclusion for the whole article 2018
     overall_score_val, overall_score = phase_overall_scores.\
@@ -448,7 +469,6 @@ def format_assessment_data_2022(article, elements, questions, muids, data,
     )
 
     return assessment
-
 
 @implementer(INationaldescriptorArticleView)
 class NationalDescriptorArticleView(BaseView, AssessmentDataMixin):
@@ -1232,19 +1252,7 @@ class NationalDescriptorArticleView2016(NationalDescriptorArticleView):
             self.country_code,
             self.descriptor_title
         )
-        general_rec = []
-        descr_rec = []
-
-        for rec in recommendations:
-            if self.article == 'Art13':
-                if rec.Descriptors == 'General':
-                    general_rec.append(rec)
-                elif rec.Descriptors != 'Exceptions':
-                    descr_rec.append(rec)
-
-            if self.article == 'Art14':
-                if rec.Descriptors == 'Exceptions':
-                    general_rec.append(rec)
+        general_rec, descr_rec = self._split_recommendations(recommendations)
 
         self.recommendations_data_2016 = self.recommendations_template(
             general_rec=general_rec,
@@ -1281,6 +1289,29 @@ class NationalDescriptorArticleView2016(NationalDescriptorArticleView):
         )
 
         return self.index()
+
+    def _append_art13_recommendation(self, rec, general_rec, descr_rec):
+        """Sort an Art13 recommendation into its list"""
+
+        if rec.Descriptors == 'General':
+            general_rec.append(rec)
+        elif rec.Descriptors != 'Exceptions':
+            descr_rec.append(rec)
+
+    def _split_recommendations(self, recommendations):
+        """Split the recommendations in general and descriptor ones"""
+
+        general_rec = []
+        descr_rec = []
+
+        for rec in recommendations:
+            if self.article == 'Art13':
+                self._append_art13_recommendation(
+                    rec, general_rec, descr_rec)
+            elif self.article == 'Art14' and rec.Descriptors == 'Exceptions':
+                general_rec.append(rec)
+
+        return general_rec, descr_rec
 
 
 @implementer(INationaldescriptorSecondaryArticleView)

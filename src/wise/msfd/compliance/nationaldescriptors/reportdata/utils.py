@@ -11,6 +11,7 @@ from six import text_type, string_types
 from zope.security import checkPermission
 
 from plone.memoize import volatile
+from wise.msfd.translation import get_translated
 from wise.msfd.utils import current_date
 
 logger = logging.getLogger("wise.msfd")
@@ -86,6 +87,24 @@ def get_reportdata_key(func, self, *args, **kwargs):
     return res
 
 
+def _raw_cell_value(v):
+    """Return the printable raw value of a report data cell"""
+
+    if isinstance(v, str):
+        v = html.unescape(v)  # .decode('utf-8'))
+
+    if not isinstance(v, string_types):
+        if not v:
+            return text_type("")
+
+        v = v.__repr__()
+
+        if isinstance(v, str):
+            v = v  # .decode('utf-8')
+
+    return text_type(v)
+
+
 def serialize_rows(rows):
     """Return a cacheable result of rows, this is used when
     downloading the report data as excel
@@ -103,29 +122,52 @@ def serialize_rows(rows):
     res = {}
 
     for mru, data in rows.items():
-        raw_data = []
-
-        for row in data:
-            title = row.title
-            raw_values = []
-
-            for v in row.raw_values:
-                if isinstance(v, str):
-                    v = html.unescape(v)  # .decode('utf-8'))
-
-                if not isinstance(v, string_types):
-                    if not v:
-                        v = ""
-                    else:
-                        v = v.__repr__()
-
-                        if isinstance(v, str):
-                            v = v  # .decode('utf-8')
-
-                raw_values.append(text_type(v))
-
-            raw_data.append((title, raw_values))
-
-        res[mru] = raw_data
+        res[mru] = [
+            (row.title, [_raw_cell_value(v) for v in row.raw_values])
+            for row in data
+        ]
 
     return res
+
+
+def write_report_header(worksheet, report_header):
+    """Write the rows of a report header to a worksheet"""
+
+    for i, (wtitle, wdata) in enumerate(report_header.items()):
+        wtitle = wtitle.title().replace("_", " ")
+
+        if isinstance(wdata, (list, tuple)):
+            if report_header.get("multiple_source_files", False):
+                wdata = "\n".join([x[1] for x in wdata])
+            else:
+                wdata = wdata[1]
+
+        worksheet.write(i, 0, wtitle)
+        worksheet.write(i, 1, wdata)
+
+
+def report_cell_value(v, country_code):
+    """Return the printable value of a report data cell"""
+
+    try:
+        return get_translated(v, country_code) or v
+    except Exception:
+        if hasattr(v, "rows") and v.rows:
+            try:
+                return "#".join([text_type(x) for x in v.rows])
+            except Exception:
+                pass
+
+        return ""
+
+
+def write_report_rows(worksheet, wdata, country_code):
+    """Write the rows of a report data table to a worksheet"""
+
+    for i, row in enumerate(wdata):
+        worksheet.write(i, 0, row[0])
+        row_values = row[1]
+
+        for j, v in enumerate(row_values):
+            worksheet.write(
+                i, j + 1, report_cell_value(v, country_code))

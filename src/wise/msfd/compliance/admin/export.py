@@ -20,6 +20,50 @@ WISE_MSFD_NATIONALDESCRIPTORASSESSMENT = 'wise.msfd.nationaldescriptorassessment
 TEXT_CSV = 'text/csv'
 
 
+def _csv_stream(rows, fieldnames):
+    """Return the csv content of the given rows"""
+
+    output = BytesIO()
+
+    if six.PY2:
+        import cStringIO
+        text_output = cStringIO.StringIO()
+    else:
+        import io
+        text_output = io.StringIO()
+
+    writer = csv.DictWriter(text_output, fieldnames=fieldnames)
+    writer.writeheader()
+    writer.writerows(rows)
+
+    if six.PY2:
+        output.write(text_output.getvalue())
+    else:
+        output.write(text_output.getvalue().encode('utf-8'))
+
+    output.seek(0)
+
+    return output.read()
+
+
+def _descriptor_index(order, descriptor_code):
+    """Return the position of a descriptor code in an order list"""
+
+    try:
+        return order.index(descriptor_code)
+    except ValueError:
+        return 999
+
+
+def _score_index(order, score):
+    """Return the position of a score in an order list"""
+
+    try:
+        return order.index(score)
+    except ValueError:
+        return 999
+
+
 class ExportScores2024CSV(AdminScoring):
     """Export 2024 scores as CSV"""
 
@@ -120,7 +164,93 @@ class ExportScores2024CSV(AdminScoring):
         """Get hex color for a change value"""
         return self.CHANGE_COLORS.get(change_value, '#eeeeee')
 
-    def __call__(self):
+    def _phase_score_2024(self, article_folder, article_title, phase):
+        """Return the (score, color) of a phase, defaulting score to 2"""
+
+        score = self._get_phase_score(article_folder, article_title, phase)
+        if score == 0:
+            score = 2
+
+        color = self._get_phase_score_color(
+            article_folder, article_title, phase)
+
+        return score, color
+
+    def _question_scores_2024(self, art9_2024):
+        """Return the (q4 score, q4 color, q6 score, q6 color)"""
+
+        art9_q4_score = 0
+        art9_q6_score = 0
+        art9_q4_color = self.SCORE_COLORS[0]
+        art9_q6_color = self.SCORE_COLORS[0]
+
+        if (art9_2024 and hasattr(art9_2024, 'saved_assessment_data')
+                and art9_2024.saved_assessment_data):
+            data = art9_2024.saved_assessment_data.last()
+            art9_q4_score = self._get_question_score(
+                data, 'Art9-2024', 'A09Q4')
+            art9_q6_score = self._get_question_score(
+                data, 'Art9-2024', 'A09Q6')
+            art9_q4_color = self._get_question_score_color(
+                data, 'Art9-2024', 'A09Q4')
+            art9_q6_color = self._get_question_score_color(
+                data, 'Art9-2024', 'A09Q6')
+
+        return art9_q4_score, art9_q4_color, art9_q6_score, art9_q6_color
+
+    def _row_for_descriptor(self, country_folder, region_folder,
+                            descriptor_folder):
+        """Return the export row of one descriptor folder"""
+
+        art8_2024 = descriptor_folder.get('art8-2024')
+        art9_2024 = descriptor_folder.get('art9-2024')
+        art9 = descriptor_folder.get('art9')
+
+        art9_comp_2024 = self._get_phase_range_index(
+            art9_2024, 'Art9-2024', 'completeness')
+        art9_adeq_2018 = self._get_phase_range_index(
+            art9, 'Art9', 'adequacy')
+        art9_adequacy_change = art9_comp_2024 - art9_adeq_2018
+        if art9_adequacy_change == 0:
+            art9_adequacy_change = 0.1
+        art9_adequacy_change_color = self._get_change_color(
+            art9_adequacy_change)
+
+        art9_completeness_score, art9_completeness_score_color = \
+            self._phase_score_2024(art9_2024, 'Art9-2024', 'completeness')
+        art9_adequacy_score, art9_adequacy_score_color = \
+            self._phase_score_2024(art9_2024, 'Art9-2024', 'adequacy')
+        art8_consistency, art8_consistency_color = \
+            self._phase_score_2024(art8_2024, 'Art8-2024', 'consistency')
+
+        art9_q4_score, art9_q4_color, art9_q6_score, art9_q6_color = \
+            self._question_scores_2024(art9_2024)
+
+        return {
+            'country_code': country_folder.id.upper(),
+            'country_name': country_folder.title,
+            'region_code': region_folder.id.upper(),
+            'region_name': region_folder.title,
+            'descriptor_code': self._map_descriptor_code(
+                descriptor_folder.id.upper()),
+            'descriptor_name': descriptor_folder.title,
+            'art9_adequacy_change': art9_adequacy_change,
+            'art9_adequacy_change_color': art9_adequacy_change_color,
+            'art9_completeness_score': art9_completeness_score,
+            'art9_completeness_score_color': art9_completeness_score_color,
+            'art9_adequacy_score': art9_adequacy_score,
+            'art9_adequacy_score_color': art9_adequacy_score_color,
+            'art8_consistency_score': art8_consistency,
+            'art8_consistency_score_color': art8_consistency_color,
+            'art9_q4_score': art9_q4_score,
+            'art9_q4_score_color': art9_q4_color,
+            'art9_q6_score': art9_q6_score,
+            'art9_q6_score_color': art9_q6_color,
+        }
+
+    def _export_rows(self):
+        """Return the export rows of all the 2024 assessments"""
+
         catalog = get_tool('portal_catalog')
         brains = catalog.unrestrictedSearchResults(
             portal_type=WISE_MSFD_NATIONALDESCRIPTORASSESSMENT,
@@ -134,8 +264,7 @@ class ExportScores2024CSV(AdminScoring):
             if not INationalDescriptorAssessment.providedBy(obj):
                 continue
 
-            article_title = obj.title
-            if article_title not in ('Art8-2024', 'Art9-2024', 'Art10-2024'):
+            if obj.title not in ('Art8-2024', 'Art9-2024', 'Art10-2024'):
                 continue
 
             descriptor_folder = obj.aq_parent
@@ -147,89 +276,18 @@ class ExportScores2024CSV(AdminScoring):
                 continue
             seen.add(key)
 
-            art8_2024 = descriptor_folder.get('art8-2024')
-            art9_2024 = descriptor_folder.get('art9-2024')
-            art9 = descriptor_folder.get('art9')
+            rows.append(self._row_for_descriptor(
+                country_folder, region_folder, descriptor_folder))
 
-            art9_comp_2024 = self._get_phase_range_index(
-                art9_2024, 'Art9-2024', 'completeness')
-            art9_adeq_2018 = self._get_phase_range_index(
-                art9, 'Art9', 'adequacy')
-            art9_adequacy_change = art9_comp_2024 - art9_adeq_2018
-            if art9_adequacy_change == 0:
-                art9_adequacy_change = 0.1
-            art9_adequacy_change_color = self._get_change_color(
-                art9_adequacy_change)
+        return rows
 
-            art9_completeness_score = self._get_phase_score(
-                art9_2024, 'Art9-2024', 'completeness')
-            if art9_completeness_score == 0:
-                art9_completeness_score = 2
-            art9_completeness_score_color = self._get_phase_score_color(
-                art9_2024, 'Art9-2024', 'completeness')
+    def __call__(self):
+        rows = self._export_rows()
+        rows.sort(key=lambda row: (
+            row['country_code'],
+            _descriptor_index(self.DESCRIPTOR_ORDER, row['descriptor_code']),
+        ))
 
-            art9_adequacy_score = self._get_phase_score(
-                art9_2024, 'Art9-2024', 'adequacy')
-            if art9_adequacy_score == 0:
-                art9_adequacy_score = 2
-            art9_adequacy_score_color = self._get_phase_score_color(
-                art9_2024, 'Art9-2024', 'adequacy')
-
-            art8_consistency = self._get_phase_score(
-                art8_2024, 'Art8-2024', 'consistency')
-            if art8_consistency == 0:
-                art8_consistency = 2
-            art8_consistency_color = self._get_phase_score_color(
-                art8_2024, 'Art8-2024', 'consistency')
-
-            art9_q4_score = 0
-            art9_q6_score = 0
-            art9_q4_color = self.SCORE_COLORS[0]
-            art9_q6_color = self.SCORE_COLORS[0]
-            if (art9_2024 and hasattr(art9_2024, 'saved_assessment_data')
-                    and art9_2024.saved_assessment_data):
-                data = art9_2024.saved_assessment_data.last()
-                art9_q4_score = self._get_question_score(
-                    data, 'Art9-2024', 'A09Q4')
-                art9_q6_score = self._get_question_score(
-                    data, 'Art9-2024', 'A09Q6')
-                art9_q4_color = self._get_question_score_color(
-                    data, 'Art9-2024', 'A09Q4')
-                art9_q6_color = self._get_question_score_color(
-                    data, 'Art9-2024', 'A09Q6')
-
-            rows.append({
-                'country_code': country_folder.id.upper(),
-                'country_name': country_folder.title,
-                'region_code': region_folder.id.upper(),
-                'region_name': region_folder.title,
-                'descriptor_code': self._map_descriptor_code(
-                    descriptor_folder.id.upper()),
-                'descriptor_name': descriptor_folder.title,
-                'art9_adequacy_change': art9_adequacy_change,
-                'art9_adequacy_change_color': art9_adequacy_change_color,
-                'art9_completeness_score': art9_completeness_score,
-                'art9_completeness_score_color': art9_completeness_score_color,
-                'art9_adequacy_score': art9_adequacy_score,
-                'art9_adequacy_score_color': art9_adequacy_score_color,
-                'art8_consistency_score': art8_consistency,
-                'art8_consistency_score_color': art8_consistency_color,
-                'art9_q4_score': art9_q4_score,
-                'art9_q4_score_color': art9_q4_color,
-                'art9_q6_score': art9_q6_score,
-                'art9_q6_score_color': art9_q6_color,
-            })
-
-        def _sort_key(row):
-            try:
-                desc_idx = self.DESCRIPTOR_ORDER.index(
-                    row['descriptor_code'])
-            except ValueError:
-                desc_idx = 999
-            return (row['country_code'], desc_idx)
-
-        rows.sort(key=_sort_key)
-        output = BytesIO()
         fieldnames = [
             'country_code', 'country_name', 'region_code', 'region_name',
             'descriptor_code', 'descriptor_name',
@@ -241,28 +299,13 @@ class ExportScores2024CSV(AdminScoring):
             'art9_q6_score', 'art9_q6_score_color',
         ]
 
-        if six.PY2:
-            import cStringIO
-            text_output = cStringIO.StringIO()
-            writer = csv.DictWriter(text_output, fieldnames=fieldnames)
-            writer.writeheader()
-            writer.writerows(rows)
-            output.write(text_output.getvalue())
-        else:
-            import io
-            text_output = io.StringIO()
-            writer = csv.DictWriter(text_output, fieldnames=fieldnames)
-            writer.writeheader()
-            writer.writerows(rows)
-            output.write(text_output.getvalue().encode('utf-8'))
-
-        output.seek(0)
         self.request.response.setHeader('Content-Type', TEXT_CSV)
         self.request.response.setHeader(
             'Content-Disposition',
             'attachment; filename=scores_2024.csv'
         )
-        return output.read()
+
+        return _csv_stream(rows, fieldnames)
 
 
 class ExportArt9Q5Q6CSV(AdminScoring):
@@ -304,7 +347,61 @@ class ExportArt9Q5Q6CSV(AdminScoring):
 
     FILENAME = 'art9_q4q6_2024.csv'
 
-    def __call__(self):
+    def _count_scores(self, merged, merge_key, kind, score_obj):
+        """Count the scores of one question into the merged counts"""
+
+        for v_idx in score_obj.values:
+            score = score_obj.question.scores[v_idx]
+            merged[merge_key][kind][score] = \
+                merged[merge_key][kind].get(score, 0) + 1
+
+    def _merge_object_scores(self, obj, merged, seen):
+        """Accumulate the question scores of an object into merged"""
+
+        descriptor_folder = obj.aq_parent
+        region_folder = descriptor_folder.aq_parent
+        country_folder = region_folder.aq_parent
+
+        key = (country_folder.id, region_folder.id, descriptor_folder.id)
+        if key in seen:
+            return
+
+        seen.add(key)
+
+        merge_key = (
+            country_folder.id.upper(),
+            country_folder.title,
+            region_folder.id.upper(),
+            region_folder.title,
+            descriptor_folder.id.upper(),
+            descriptor_folder.title,
+        )
+
+        if merge_key not in merged:
+            merged[merge_key] = {'q4': {}, 'q5': {}, 'q6': {}}
+
+        if not (hasattr(obj, 'saved_assessment_data')
+                and obj.saved_assessment_data):
+            return
+
+        data = obj.saved_assessment_data.last()
+        q4_score_obj = data.get('Art9-2024_A09Q4_Score')
+        q5_score_obj = data.get('Art9-2024_A09Q5_Score')
+        q6_score_obj = data.get('Art9-2024_A09Q6_Score')
+
+        if not q4_score_obj or not q6_score_obj:
+            return
+
+        self._count_scores(merged, merge_key, 'q4', q4_score_obj)
+
+        if q5_score_obj:
+            self._count_scores(merged, merge_key, 'q5', q5_score_obj)
+
+        self._count_scores(merged, merge_key, 'q6', q6_score_obj)
+
+    def _merged_counts(self):
+        """Return the question score counts of the Art9-2024 objects"""
+
         catalog = get_tool('portal_catalog')
         brains = catalog.unrestrictedSearchResults(
             portal_type=WISE_MSFD_NATIONALDESCRIPTORASSESSMENT,
@@ -318,65 +415,46 @@ class ExportArt9Q5Q6CSV(AdminScoring):
             if not INationalDescriptorAssessment.providedBy(obj):
                 continue
 
-            article_title = obj.title
-            if article_title != 'Art9-2024':
+            if obj.title != 'Art9-2024':
                 continue
 
-            descriptor_folder = obj.aq_parent
-            region_folder = descriptor_folder.aq_parent
-            country_folder = region_folder.aq_parent
+            self._merge_object_scores(obj, merged, seen)
 
-            key = (country_folder.id, region_folder.id, descriptor_folder.id)
-            if key in seen:
-                continue
-            seen.add(key)
+        return merged
 
-            descr_id = descriptor_folder.id.upper()
-            country_code = country_folder.id.upper()
-            region_code = region_folder.id.upper()
+    def _merged_row(self, key, score, q4_counts, q5_counts, q6_counts,
+                    total_q4, total_q5, total_q6):
+        """Return the export row of one score of a merged entry"""
 
-            merge_key = (
-                country_code,
-                country_folder.title,
-                region_code,
-                region_folder.title,
-                descr_id,
-                descriptor_folder.title,
-            )
+        cc, cn, rc, rn, dc, dn = key
+        q4_cnt = q4_counts.get(score, 0)
+        q5_cnt = q5_counts.get(score, 0)
+        q6_cnt = q6_counts.get(score, 0)
 
-            if merge_key not in merged:
-                merged[merge_key] = {'q4': {}, 'q5': {}, 'q6': {}}
+        return {
+            'country_code': cc,
+            'country_name': cn,
+            'region_code': rc,
+            'region_name': rn,
+            'descriptor_code': self._map_descriptor_code(dc),
+            'descriptor_name': dn,
+            'score': self.SCORE_LABELS.get(score, score),
+            'score_color': self.QUESTION_SCORE_COLORS.get(
+                score, '#eeeeee'),
+            'q4_count': q4_cnt,
+            'q5_count': q5_cnt,
+            'q6_count': q6_cnt,
+            'q4_percentage': round(q4_cnt * 100.0 / total_q4, 1),
+            'q5_percentage': round(q5_cnt * 100.0 / total_q5, 1),
+            'q6_percentage': round(q6_cnt * 100.0 / total_q6, 1),
+        }
 
-            if not (hasattr(obj, 'saved_assessment_data')
-                    and obj.saved_assessment_data):
-                continue
-
-            data = obj.saved_assessment_data.last()
-            q4_score_obj = data.get('Art9-2024_A09Q4_Score')
-            q5_score_obj = data.get('Art9-2024_A09Q5_Score')
-            q6_score_obj = data.get('Art9-2024_A09Q6_Score')
-
-            if not q4_score_obj or not q6_score_obj:
-                continue
-
-            for v_idx in q4_score_obj.values:
-                score = q4_score_obj.question.scores[v_idx]
-                merged[merge_key]['q4'][score] = \
-                    merged[merge_key]['q4'].get(score, 0) + 1
-
-            if q5_score_obj:
-                for v_idx in q5_score_obj.values:
-                    score = q5_score_obj.question.scores[v_idx]
-                    merged[merge_key]['q5'][score] = \
-                        merged[merge_key]['q5'].get(score, 0) + 1
-
-            for v_idx in q6_score_obj.values:
-                score = q6_score_obj.question.scores[v_idx]
-                merged[merge_key]['q6'][score] = \
-                    merged[merge_key]['q6'].get(score, 0) + 1
+    def _merged_rows(self, merged):
+        """Return the export rows of the merged question scores"""
 
         rows = []
-        for (cc, cn, rc, rn, dc, dn), entry in merged.items():
+
+        for key, entry in merged.items():
             q4_counts = entry['q4']
             q5_counts = entry['q5']
             q6_counts = entry['q6']
@@ -385,43 +463,21 @@ class ExportArt9Q5Q6CSV(AdminScoring):
             total_q6 = sum(q6_counts.values()) or 1
 
             for score in self.ALL_SCORES:
-                q4_cnt = q4_counts.get(score, 0)
-                q5_cnt = q5_counts.get(score, 0)
-                q6_cnt = q6_counts.get(score, 0)
-                rows.append({
-                    'country_code': cc,
-                    'country_name': cn,
-                    'region_code': rc,
-                    'region_name': rn,
-                    'descriptor_code': self._map_descriptor_code(dc),
-                    'descriptor_name': dn,
-                    'score': self.SCORE_LABELS.get(score, score),
-                    'score_color': self.QUESTION_SCORE_COLORS.get(
-                        score, '#eeeeee'),
-                    'q4_count': q4_cnt,
-                    'q5_count': q5_cnt,
-                    'q6_count': q6_cnt,
-                    'q4_percentage': round(q4_cnt * 100.0 / total_q4, 1),
-                    'q5_percentage': round(q5_cnt * 100.0 / total_q5, 1),
-                    'q6_percentage': round(q6_cnt * 100.0 / total_q6, 1),
-                })
+                rows.append(self._merged_row(
+                    key, score, q4_counts, q5_counts, q6_counts,
+                    total_q4, total_q5, total_q6))
 
-        def _sort_key(row):
-            try:
-                desc_idx = self.DESCRIPTOR_ORDER.index(
-                    row['descriptor_code'])
-            except ValueError:
-                desc_idx = 999
-            try:
-                score_idx = self.SCORE_ORDER.index(row['score'])
-            except ValueError:
-                score_idx = 999
-            return (row['country_code'], row['region_code'],
-                    desc_idx, score_idx)
+        return rows
 
-        rows.sort(key=_sort_key)
+    def __call__(self):
+        merged = self._merged_counts()
+        rows = self._merged_rows(merged)
+        rows.sort(key=lambda row: (
+            row['country_code'], row['region_code'],
+            _descriptor_index(self.DESCRIPTOR_ORDER, row['descriptor_code']),
+            _score_index(self.SCORE_ORDER, row['score']),
+        ))
 
-        output = BytesIO()
         fieldnames = [
             'country_code', 'country_name', 'region_code', 'region_name',
             'descriptor_code', 'descriptor_name',
@@ -429,28 +485,13 @@ class ExportArt9Q5Q6CSV(AdminScoring):
             'q4_percentage', 'q5_percentage', 'q6_percentage',
         ]
 
-        if six.PY2:
-            import cStringIO
-            text_output = cStringIO.StringIO()
-            writer = csv.DictWriter(text_output, fieldnames=fieldnames)
-            writer.writeheader()
-            writer.writerows(rows)
-            output.write(text_output.getvalue())
-        else:
-            import io
-            text_output = io.StringIO()
-            writer = csv.DictWriter(text_output, fieldnames=fieldnames)
-            writer.writeheader()
-            writer.writerows(rows)
-            output.write(text_output.getvalue().encode('utf-8'))
-
-        output.seek(0)
         self.request.response.setHeader('Content-Type', TEXT_CSV)
         self.request.response.setHeader(
             'Content-Disposition',
             'attachment; filename={}'.format(self.FILENAME)
         )
-        return output.read()
+
+        return _csv_stream(rows, fieldnames)
 
 
 class ExportArt9Q5Q6CSVOrder2(ExportArt9Q5Q6CSV):
@@ -532,6 +573,87 @@ class ExportArt9Criteria(AdminScoring):
             '_criteria_index': crit_index,
         }
 
+    def _object_elements(self, question, descriptor_obj):
+        """Return the assessed elements of a question, or an empty list"""
+
+        if descriptor_obj is None:
+            return []
+
+        try:
+            return question.get_assessed_elements(descriptor_obj)
+        except Exception:
+            return []
+
+    def _question_rows(self, base, question, elements, data):
+        """Return the export rows of one question"""
+
+        if not elements:
+            # data is assessed for 'All criteria' and stored under
+            # the single field {article}_{question_id}
+            field_name = '{}_{}'.format(question.article, question.id)
+            value = data.get(field_name, None)
+            row = dict(base)
+            row.update(self._answer_row(
+                question, 'All criteria', 'All criteria', value, 0))
+
+            return [row]
+
+        rows = []
+
+        for crit_index, element in enumerate(elements):
+            field_name = '{}_{}_{}'.format(
+                question.article, question.id, element.id)
+            value = data.get(field_name, None)
+            row = dict(base)
+            row.update(self._answer_row(
+                question, element.id,
+                self._criteria_text(element), value, crit_index))
+            rows.append(row)
+
+        return rows
+
+    def _object_rows(self, obj):
+        """Return the export rows of one assessment object"""
+
+        article_title = obj.title
+        descriptor_folder = obj.aq_parent
+        region_folder = descriptor_folder.aq_parent
+        country_folder = region_folder.aq_parent
+
+        descr_id = descriptor_folder.id.upper()
+        try:
+            descriptor_obj = self.descriptor_obj(descr_id)
+        except (KeyError, AttributeError):
+            descriptor_obj = None
+
+        data = {}
+        if (hasattr(obj, 'saved_assessment_data')
+                and obj.saved_assessment_data):
+            last = obj.saved_assessment_data.last()
+            if last is not None:
+                data = last
+
+        base = {
+            'country_code': country_folder.id.upper(),
+            'country_name': country_folder.title,
+            'region_code': region_folder.id.upper(),
+            'region_name': region_folder.title,
+            'descriptor_code': self._map_descriptor_code(descr_id),
+            'descriptor_name': descriptor_folder.title,
+        }
+
+        rows = []
+
+        for question_id in self.QUESTIONS:
+            question = self._get_question(question_id, article_title)
+            if question is None:
+                continue
+
+            elements = self._object_elements(question, descriptor_obj)
+            rows.extend(self._question_rows(base, question, elements, data))
+
+        return rows
+
     def __call__(self):
         catalog = get_tool('portal_catalog')
         brains = catalog.unrestrictedSearchResults(
@@ -539,121 +661,41 @@ class ExportArt9Criteria(AdminScoring):
         )
 
         rows = []
-        seen = set()
 
         for brain in brains:
             obj = brain._unrestrictedGetObject()
             if not INationalDescriptorAssessment.providedBy(obj):
                 continue
 
-            article_title = obj.title
-            if article_title not in ('Art9-2024', 'Art8-2024'):
+            if obj.title not in ('Art9-2024', 'Art8-2024'):
                 continue
 
-            descriptor_folder = obj.aq_parent
-            region_folder = descriptor_folder.aq_parent
-            country_folder = region_folder.aq_parent
+            rows.extend(self._object_rows(obj))
 
-            descr_id = descriptor_folder.id.upper()
-            try:
-                descriptor_obj = self.descriptor_obj(descr_id)
-            except (KeyError, AttributeError):
-                descriptor_obj = None
-
-            data = {}
-            if (hasattr(obj, 'saved_assessment_data')
-                    and obj.saved_assessment_data):
-                last = obj.saved_assessment_data.last()
-                if last is not None:
-                    data = last
-
-            base = {
-                'country_code': country_folder.id.upper(),
-                'country_name': country_folder.title,
-                'region_code': region_folder.id.upper(),
-                'region_name': region_folder.title,
-                'descriptor_code': self._map_descriptor_code(descr_id),
-                'descriptor_name': descriptor_folder.title,
-            }
-
-            for question_id in self.QUESTIONS:
-                question = self._get_question(question_id, article_title)
-                if question is None:
-                    continue
-
-                elements = []
-                if descriptor_obj is not None:
-                    try:
-                        elements = question.get_assessed_elements(
-                            descriptor_obj)
-                    except Exception:
-                        elements = []
-
-                if elements:
-                    for crit_index, element in enumerate(elements):
-                        field_name = '{}_{}_{}'.format(
-                            question.article, question.id, element.id)
-                        value = data.get(field_name, None)
-                        row = dict(base)
-                        row.update(self._answer_row(
-                            question, element.id,
-                            self._criteria_text(element), value, crit_index))
-                        rows.append(row)
-                else:
-                    # data is assessed for 'All criteria' and stored under
-                    # the single field {article}_{question_id}
-                    field_name = '{}_{}'.format(
-                        question.article, question.id)
-                    value = data.get(field_name, None)
-                    row = dict(base)
-                    row.update(self._answer_row(
-                        question, 'All criteria', 'All criteria', value, 0))
-                    rows.append(row)
-
-        def _sort_key(row):
-            try:
-                desc_idx = self.DESCRIPTOR_ORDER.index(
-                    row['descriptor_code'])
-            except ValueError:
-                desc_idx = 999
-            return (row['country_code'], row['region_code'],
-                    row['_question_index'], desc_idx, row['_criteria_index'])
-
-        rows.sort(key=_sort_key)
+        rows.sort(key=lambda row: (
+            row['country_code'], row['region_code'],
+            row['_question_index'],
+            _descriptor_index(self.DESCRIPTOR_ORDER, row['descriptor_code']),
+            row['_criteria_index'],
+        ))
 
         for row in rows:
             row.pop('_question_index', None)
             row.pop('_criteria_index', None)
 
-        output = BytesIO()
         fieldnames = [
             'country_code', 'country_name', 'region_code', 'region_name',
             'descriptor_code', 'descriptor_name', 'question_id', 'criteria',
             'criteria_text', 'answer_score', 'answer_text', 'answer_color',
         ]
 
-        if six.PY2:
-            import cStringIO
-            text_output = cStringIO.StringIO()
-            writer = csv.DictWriter(text_output, fieldnames=fieldnames)
-            writer.writeheader()
-            writer.writerows(rows)
-            output.write(text_output.getvalue())
-        else:
-            import io
-            text_output = io.StringIO()
-            writer = csv.DictWriter(text_output, fieldnames=fieldnames)
-            writer.writeheader()
-            writer.writerows(rows)
-            output.write(text_output.getvalue().encode('utf-8'))
-
-        output.seek(0)
         self.request.response.setHeader('Content-Type', TEXT_CSV)
         self.request.response.setHeader(
             'Content-Disposition',
             'attachment; filename=art9_criteria_2024.csv'
         )
-        return output.read()
+
+        return _csv_stream(rows, fieldnames)
 
 
 class ExportSummary2024CSV(AdminScoring):
@@ -725,7 +767,9 @@ class ExportSummary2024CSV(AdminScoring):
             return ''
         return self.get_conclusion(overall_concl)
 
-    def __call__(self):
+    def _descriptor_entries(self):
+        """Return the sorted descriptor entries of the Art9-2024 objects"""
+
         catalog = get_tool('portal_catalog')
         brains = catalog.unrestrictedSearchResults(
             portal_type=WISE_MSFD_NATIONALDESCRIPTORASSESSMENT,
@@ -753,79 +797,101 @@ class ExportSummary2024CSV(AdminScoring):
                 descriptor_folder,
             ))
 
-        rows = []
+        return sorted(entries)
 
-        # First pass: collect D1B (D1 - Biodiversity – birds) Art10 scores
+    def _d1b_art10_scores(self, entries):
+        """Return the D1B Art10 scores per (country, region)"""
+
+        # First pass: collect D1B (D1 - Biodiversity - birds) Art10 scores
         # per (country, region) so each country's D1M/D1R/D1F/D1C/D1P can
         # inherit its own D1B values
         d1b_art10 = {}
-        for (cc, cn, rc, rn, dc, dn, dfolder) in sorted(entries):
+
+        for (cc, cn, rc, rn, dc, dn, dfolder) in entries:
             if dc != 'D1B':
                 continue
+
             art10_obj = dfolder.get('art10-2024')
             concl, _score = self._get_overall_score(art10_obj)
             d1b_art10[(cc, rc)] = (
                 concl, self._get_color_hex(concl))
 
-        for (cc, cn, rc, rn, dc, dn, dfolder) in sorted(entries):
-            art9_obj = dfolder.get('art9-2024')
-            art8_obj = dfolder.get('art8-2024')
-            art10_obj = dfolder.get('art10-2024')
+        return d1b_art10
 
-            art9_concl, _score = self._get_overall_score(art9_obj)
-            art8_concl, _score = self._get_overall_score(art8_obj)
-            art10_concl, _score = self._get_overall_score(art10_obj)
+    def _summary_row(self, entry, d1b_art10):
+        """Return the export row of one descriptor entry"""
 
-            # D1M, D1R, D1F, D1C, D1P inherit their country's D1B Art10
-            # score & color; fall back to their own values if no D1B exists
-            if dc in ('D1M', 'D1R', 'D1F', 'D1C', 'D1P'):
-                d1b = d1b_art10.get((cc, rc))
-                if d1b is not None:
-                    art10_concl, art10_color = d1b
-                else:
-                    art10_color = self._get_color_hex(art10_concl)
-            else:
-                art10_color = self._get_color_hex(art10_concl)
+        (cc, cn, rc, rn, dc, dn, dfolder) = entry
 
-            rows.append({
-                'Descriptors': dn,
-                '_desc_code': dc,
-                'Article 9 - GES Determination': self._format_score(art9_concl),
-                'Article 8 - Initial Assessment': self._format_score(art8_concl),
-                'Article 10 - Environmental Targets': self._format_score(art10_concl),
-                'desc_color': '#eeeeee',
-                'art9_color': self._get_color_hex(art9_concl),
-                'art8_color': self._get_color_hex(art8_concl),
-                'art10_color': art10_color,
-                'headers': '',
-                'country_code': cc,
-                'region': rc,
-            })
+        art9_obj = dfolder.get('art9-2024')
+        art8_obj = dfolder.get('art8-2024')
+        art10_obj = dfolder.get('art10-2024')
 
-        def _sort_key(row):
-            try:
-                desc_idx = self.DESCRIPTOR_ORDER_2024.index(
-                    row['_desc_code'])
-            except ValueError:
-                desc_idx = 999
-            return (row['country_code'], desc_idx, row['region'])
+        art9_concl, _score = self._get_overall_score(art9_obj)
+        art8_concl, _score = self._get_overall_score(art8_obj)
+        art10_concl, _score = self._get_overall_score(art10_obj)
 
-        rows.sort(key=_sort_key)
+        # D1M, D1R, D1F, D1C, D1P inherit their country's D1B Art10
+        # score & color; fall back to their own values if no D1B exists
+        art10_color = self._get_color_hex(art10_concl)
 
-        for row in rows:
-            row.pop('_desc_code', None)
+        if dc in ('D1M', 'D1R', 'D1F', 'D1C', 'D1P'):
+            d1b = d1b_art10.get((cc, rc))
+            if d1b is not None:
+                art10_concl, art10_color = d1b
+
+        return {
+            'Descriptors': dn,
+            '_desc_code': dc,
+            'Article 9 - GES Determination': self._format_score(art9_concl),
+            'Article 8 - Initial Assessment': self._format_score(art8_concl),
+            'Article 10 - Environmental Targets': self._format_score(
+                art10_concl),
+            'desc_color': '#eeeeee',
+            'art9_color': self._get_color_hex(art9_concl),
+            'art8_color': self._get_color_hex(art8_concl),
+            'art10_color': art10_color,
+            'headers': '',
+            'country_code': cc,
+            'region': rc,
+        }
+
+    def _header_rows(self, rows):
+        """Set the column headers on the rows of the first country"""
 
         first_country = rows[0]['country_code'] if rows else None
         header_labels = ['Article 9', 'Article 8', 'Article 10']
         header_count = 0
 
         for row in rows:
-            if row['country_code'] == first_country:
-                if 1 <= header_count <= 3:
-                    row['headers'] = header_labels[header_count - 1]
-                header_count += 1
+            if row['country_code'] != first_country:
+                continue
 
-        output = BytesIO()
+            if 1 <= header_count <= 3:
+                row['headers'] = header_labels[header_count - 1]
+
+            header_count += 1
+
+    def __call__(self):
+        entries = self._descriptor_entries()
+        d1b_art10 = self._d1b_art10_scores(entries)
+
+        rows = [
+            self._summary_row(entry, d1b_art10)
+            for entry in entries
+        ]
+
+        rows.sort(key=lambda row: (
+            row['country_code'],
+            _descriptor_index(self.DESCRIPTOR_ORDER_2024, row['_desc_code']),
+            row['region'],
+        ))
+
+        for row in rows:
+            row.pop('_desc_code', None)
+
+        self._header_rows(rows)
+
         fieldnames = [
             'Descriptors', 'Article 9 - GES Determination',
             'Article 8 - Initial Assessment',
@@ -834,28 +900,13 @@ class ExportSummary2024CSV(AdminScoring):
             'headers', 'country_code', 'region',
         ]
 
-        if six.PY2:
-            import cStringIO
-            text_output = cStringIO.StringIO()
-            writer = csv.DictWriter(text_output, fieldnames=fieldnames)
-            writer.writeheader()
-            writer.writerows(rows)
-            output.write(text_output.getvalue())
-        else:
-            import io
-            text_output = io.StringIO()
-            writer = csv.DictWriter(text_output, fieldnames=fieldnames)
-            writer.writeheader()
-            writer.writerows(rows)
-            output.write(text_output.getvalue().encode('utf-8'))
-
-        output.seek(0)
         self.request.response.setHeader('Content-Type', TEXT_CSV)
         self.request.response.setHeader(
             'Content-Disposition',
             'attachment; filename={}'.format(self.csv_filename)
         )
-        return output.read()
+
+        return _csv_stream(rows, fieldnames)
 
 
 class ExportSummary2024NoCoherenceCSV(ExportSummary2024CSV):
