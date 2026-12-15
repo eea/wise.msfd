@@ -17,12 +17,6 @@
     <include package=".services" />
 
     <plone:static
-        directory="theme"
-        name="wise-theme"
-        type="theme"
-    />
-
-    <plone:static
         directory="themep6"
         name="wise-themep6"
         type="theme"

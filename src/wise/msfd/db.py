@@ -216,10 +216,10 @@ def _make_session_crestedduck(db_name=None):
     print("#USING crestedduck")
 
     dsn = ("mssql+pymssql://{}\\{}:{}@{}:1433".format(
-            CRESTEDDUCK_DOMAIN,
-            CRESTEDDUCK_USER,
-            CRESTEDDUCK_PASSWORD,
-            CRESTEDDUCK_HOST)
+        CRESTEDDUCK_DOMAIN,
+        CRESTEDDUCK_USER,
+        CRESTEDDUCK_PASSWORD,
+        CRESTEDDUCK_HOST)
     )
 
     # Append the database to the DSN so every new physical connection (initial
@@ -976,8 +976,8 @@ def get_a11_regions_countries():
                 .join(mp, mp.Id == t.IdMonitoringProgramme) \
                 .join(rep, rep.Id == mp.IdReportedInformation) \
                 .join(t_mru,
-                    and_(t.MarineReportingUnit == t_mru.MarineReportingUnitId,
-                        rep.CountryCode == t_mru.CountryCode)) \
+                      and_(t.MarineReportingUnit == t_mru.MarineReportingUnitId,
+                           rep.CountryCode == t_mru.CountryCode)) \
                 .distinct()
         except Exception:
             sess.rollback()
@@ -1124,13 +1124,16 @@ def get_all_data_from_view_art13(country_code):
         t.c.CountryCode == country_code
     ]
 
-    _, q = get_all_records_ordered(
-        t,
-        (),
-        *conditions
-    )
+    try:
+        _, q = get_all_records_ordered(
+            t,
+            (),
+            *conditions
+        )
 
-    res = [x for x in q]
+        res = [x for x in q]
+    except Exception:
+        return []
 
     return res
 
@@ -1144,12 +1147,15 @@ def get_all_data_from_view_art14(country_code):
         t.c.CountryCode == country_code
     ]
 
-    _, q = get_all_records(
-        t,
-        *conditions
-    )
+    try:
+        _, q = get_all_records(
+            t,
+            *conditions
+        )
 
-    res = [x for x in q]
+        res = [x for x in q]
+    except Exception:
+        return []
 
     return res
 
