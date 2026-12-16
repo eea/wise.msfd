@@ -112,39 +112,6 @@ class RecommendationsView(BaseComplianceView):
         'Applicable MS or (sub)region', 'Applicable descriptors', 'Edit'
     ]
 
-    __topics = (
-        'Allocation of species to species groups',
-        'Assess progress with targets',
-        'Assessment methodology',
-        'Assessment scales/areas',
-        'Coherence of extent to which GES is achieved',
-        'Coherent assessment methodology',
-        'Coherent qualitative GES description',
-        'Coherent quantitative GES determination',
-        'Coherent set of elements',
-        'Coherent use of primary criteria',
-        'Coherent use of secondary criteria',
-        'Extent to which GES is achieved',
-        'Features and elements assessed',
-        'Good status based on low risk',
-        'Guidance on good status based on low risk',
-        'Guidance on quantitative GES determination',
-        'Integrated MSFD and Birds Directive assessments',
-        'Key pressures in (sub)region',
-        'Key pressures preventing GES',
-        'Link target to direct measures',
-        'Lists of parameters and units for reporting',
-        'Measurable joint targets',
-        'Measurable targets',
-        '(Sub)regional targets',
-        'Qualitative GES description',
-        'Quantify gap to GES',
-        'Quantitative GES determination',
-        'Targets for key pressures',
-        'Use of primary criteria',
-        'Use of secondary criteria',
-    )
-
     @property
     def topics(self):
         site = portal.get()
@@ -235,43 +202,7 @@ class RecommendationsView(BaseComplianceView):
         storage_recom = storage.get(STORAGE_KEY, None)
 
         if 'migrate-recommendations' in self.request.form:
-            new_recommendations = []
-
-            for i, (_, recommendation) in enumerate(storage_recom.items()):
-                id_recom = str(i + 1)
-                rec_code = recommendation.code.split('/')
-
-                if len(rec_code) == 4:
-                    rec_code = "/".join((
-                        rec_code[0], rec_code[1], rec_code[3].strip()
-                    ))
-                else:
-                    rec_code = "/".join(rec_code)
-
-                recommendation = Recommendation(
-                    id_recom,
-                    rec_code,
-                    recommendation.topic,
-                    recommendation.text,
-                    recommendation.ms_region,
-                    recommendation.descriptors
-                )
-                # storage_recom.pop(recommendation.code, None)
-                # storage_recom.pop(id_recom, None)
-                # storage_recom.pop(int(id_recom), None)
-
-                new_recommendations.append(recommendation)
-
-            # asd = [x for x in storage_recom.keys()]
-            # asdf = [x._id_recommendation for x in new_recommendations]
-            # import pdb; pdb.set_trace()
-
-            storage_recom = OOBTree()
-            storage[STORAGE_KEY] = storage_recom
-
-            for new_rec in new_recommendations:
-                id_recom = new_rec._id_recommendation
-                storage_recom[id_recom] = new_rec
+            storage_recom = self._migrate_recommendations(storage)
 
         if not storage_recom:
             storage_recom = OOBTree()
@@ -288,12 +219,7 @@ class RecommendationsView(BaseComplianceView):
             descriptors = form_data.get('descriptors', [])
 
             if not id_recom:
-                max_id = max([
-                    int(_rec._id_recommendation)
-                    for _code, _rec in storage_recom.items()
-                ])
-
-                id_recom = str(int(max_id) + 1)
+                id_recom = self._next_recommendation_id(storage_recom)
 
             recom = Recommendation(
                 id_recom, code, topic, text, ms_region, descriptors)
@@ -330,12 +256,68 @@ class RecommendationsView(BaseComplianceView):
 
         return self.index()
 
+    def _migrate_recommendations(self, storage):
+        """Re-key and re-number the stored recommendations"""
+
+        storage_recom = storage.get(STORAGE_KEY, None)
+        new_recommendations = []
+
+        for i, (_, recommendation) in enumerate(storage_recom.items()):
+            id_recom = str(i + 1)
+            rec_code = recommendation.code.split('/')
+
+            if len(rec_code) == 4:
+                rec_code = "/".join((
+                    rec_code[0], rec_code[1], rec_code[3].strip()
+                ))
+            else:
+                rec_code = "/".join(rec_code)
+
+            recommendation = Recommendation(
+                id_recom,
+                rec_code,
+                recommendation.topic,
+                recommendation.text,
+                recommendation.ms_region,
+                recommendation.descriptors
+            )
+            # storage_recom.pop(recommendation.code, None)
+            # storage_recom.pop(id_recom, None)
+            # storage_recom.pop(int(id_recom), None)
+
+            new_recommendations.append(recommendation)
+
+        # asd = [x for x in storage_recom.keys()]
+        # asdf = [x._id_recommendation for x in new_recommendations]
+        # import pdb; pdb.set_trace()
+
+        storage_recom = OOBTree()
+        storage[STORAGE_KEY] = storage_recom
+
+        for new_rec in new_recommendations:
+            id_recom = new_rec._id_recommendation
+            storage_recom[id_recom] = new_rec
+
+        return storage_recom
+
+    def _next_recommendation_id(self, storage_recom):
+        """Return the next free recommendation id"""
+
+        max_id = max([
+            int(_rec._id_recommendation)
+            for _code, _rec in storage_recom.items()
+        ])
+
+        return str(int(max_id) + 1)
+
 
 class ViewComplianceModule(BaseComplianceView):
     # name = 'comp-start2'
 
     @property
     def national_descriptors(self):
+        # No national descriptors in this context; kept so that
+        # templates can rely on the attribute existing.
         pass
 
     @property

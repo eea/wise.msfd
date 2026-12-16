@@ -20,7 +20,7 @@ class A9Form(EmbeddedForm):
     fields = Fields(IA2012GesComponentsArt9)
     fields['ges_components'].widgetFactory = CheckBoxFieldWidget
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         # return A9MRUForm(self, self.request)
 
         return AreaTypesFormArt9(self, self.request)
@@ -37,7 +37,7 @@ class AreaTypesFormArt9(EmbeddedForm):
     session_name = '2012'
     mapper_class = sql.MSFD9Descriptor
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         return A9MRUForm(self, self.request)
 
     def download_results(self):
@@ -96,7 +96,7 @@ class A9MRUForm(MarineUnitIDSelectForm2012):
 
         return count, [x[0] for x in res]
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
 
         return A9ItemDisplay(self, self.request)
 

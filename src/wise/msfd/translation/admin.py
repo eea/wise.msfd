@@ -182,7 +182,7 @@ class TranslationsOverview(BrowserView):
 
                     save_translation(orig, transl, lang, approved=approved)
 
-                except:
+                except Exception:
                     pass
 
     def __call__(self):

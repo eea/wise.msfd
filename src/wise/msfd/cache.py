@@ -221,10 +221,17 @@ def cache(get_key, dependencies=None, lifetime=None, auto_invalidate=True,
             cached_value = cache_store.get(key, _cache_marker)
 
             if cached_value is _cache_marker:
+                logger.info("cache MISS for %s, key=%s", fun, key)
+
                 cached_value = fun(*args, **kwargs)
                 if not cached_value and not cache_empty:
+                    logger.info(
+                        "cache SKIP empty value for %s", fun)
                     return cached_value
+
                 cache_store[key] = cached_value
+            else:
+                logger.info("cache HIT for %s", fun)
 
             return cached_value
 
@@ -234,6 +241,7 @@ def cache(get_key, dependencies=None, lifetime=None, auto_invalidate=True,
 
 class CacheExpr(StringExpr):
     """CacheExpr"""
+
     def __call__(self, econtext):
         vvals = []
 
@@ -264,6 +272,7 @@ def getEngine():
 
 class CacheViewPageTemplateFile(ViewPageTemplateFile):
     """CacheViewPageTemplateFile"""
+
     def pt_getEngine(self):
         return getEngine()
 

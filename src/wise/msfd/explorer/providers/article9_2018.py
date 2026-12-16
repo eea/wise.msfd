@@ -39,7 +39,9 @@ from wise.msfd.explorer.providers.base import (
     Column,
     Facet,
     MultiValueFacet,
+    YearRangeFacet,
 )
+from wise.msfd.explorer.providers.groups import ASSESSMENT, LOCATION, TIME
 from wise.msfd.explorer.providers.regions import MruRegionFacet, MruRegionMixin
 from wise.msfd.explorer.providers.summary import (
     bar_chart,
@@ -50,6 +52,8 @@ from wise.msfd.explorer.providers.summary import (
     total_rows,
 )
 from wise.msfd.explorer.serializers import country_label, to_text
+
+C_2018_REPORTING_EXERCISE = '2018 reporting exercise'
 
 #: delimiter the child-table values are packed with; the matching bullet list
 #: columns and facets read it back.
@@ -91,8 +95,8 @@ class Article9Cycle2018Provider(MruRegionMixin, BaseProvider):
     article = '9'
     article_slug = 'determination-of-good-environmental-status'
     cycle = '2018'
-    cycle_label = '2018 reporting exercise'
-    cycle_display = '2018 reporting exercise'
+    cycle_label = C_2018_REPORTING_EXERCISE
+    cycle_display = C_2018_REPORTING_EXERCISE
     record_title = 'Article 9 (GES determination)'
     session_name = '2018'
 
@@ -235,23 +239,41 @@ class Article9Cycle2018Provider(MruRegionMixin, BaseProvider):
         Column(
             'ReportingPeriod',
             'Reporting period',
-            static='2018 reporting exercise',
+            static=C_2018_REPORTING_EXERCISE,
             min_width=160,
         ),
     )
 
+    # Facets are declared in group order: the Filters panel renders one band
+    # per group (see ``providers/groups.py``), so everything in a band stays
+    # together here.
     facets = (
         Facet(
             'member_states',
             'Country',
             'CountryCode',
             labeler=country_label,
+            group=LOCATION,
         ),
         MruRegionFacet(
             'region_subregions',
             'Region and Subregion',
             packed=True,
             separator=MULTI_SEPARATOR,
+            group=LOCATION,
+        ),
+        Facet(
+            'ges_component',
+            'GES Component / Criteria',
+            'GESComponent',
+            group=ASSESSMENT,
+        ),
+        MultiValueFacet(
+            'feature',
+            'Feature',
+            'Feature',
+            separator=MULTI_SEPARATOR,
+            group=ASSESSMENT,
         ),
         Facet(
             'update_type',
@@ -259,17 +281,20 @@ class Article9Cycle2018Provider(MruRegionMixin, BaseProvider):
             'UpdateType',
             # the reported value is already human readable
             labeler=to_text,
+            group=ASSESSMENT,
         ),
-        Facet(
-            'ges_component',
-            'GES Component / Criteria',
-            'GESComponent',
-        ),
-        MultiValueFacet(
-            'feature',
-            'Feature',
-            'Feature',
-            separator=MULTI_SEPARATOR,
+        # The cell stores ``YYYYMM``; a plain range would slide over the raw
+        # month numbers, so the slider works on the year only. A component
+        # with no determination (outer joined, see ``__init__``) has no date,
+        # so the facet carries a "keep rows without a determination date"
+        # toggle, on by default.
+        YearRangeFacet(
+            'determination_date',
+            u'Determination Date',
+            'DeterminationDate',
+            include_null=True,
+            null_label=u'Include empty values',
+            group=TIME,
         ),
     )
 
@@ -399,16 +424,16 @@ class Article9Cycle2018Provider(MruRegionMixin, BaseProvider):
                          'features reported alongside a selected one are '
                          'included too.',
                 ),
-                card(
-                    'justifications',
-                    'Justifications reported',
-                    int(justified),
-                    None,
-                    'Determinations carrying a justification',
-                    [],
-                    int(total),
-                    'clipboard',
-                ),
+                # card(
+                #     'justifications',
+                #     'Justifications reported',
+                #     int(justified),
+                #     None,
+                #     'Determinations carrying a justification',
+                #     [],
+                #     int(total),
+                #     'clipboard',
+                # ),
             ],
             'charts': [
                 bar_chart(

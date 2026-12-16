@@ -13,6 +13,20 @@ from wise.msfd.utils import (Item, RawRow, RelaxedNode)
 
 from ....base import BaseArticle2012
 
+ART_17_8_9_10_2018 = 'Art. 17 (8-9-10) (2018)'
+REGION_OR_SUBREGION = 'Region or subregion'
+MARINE_REPORTING_UNIT = 'Marine Reporting Unit'
+ART_8_9_10_2012 = 'Art. 8-9-10 (2012)'
+ART_11_2014 = 'Art. 11 (2014)'
+ART_13_14_2016 = 'Art. 13-14 (2016)'
+ART_18_2019 = 'Art. 18 (2019)'
+ART_17_11_2020 = 'Art. 17 (11) (2020)'
+MRU_NAME = 'MRU Name'
+MEMBER_STATE = 'Member state'
+AREA_TYPE = 'Area type'
+REGION_SUBREGION_DESCRIPTION = 'Region / subregion description'
+W_MEMBERSTATE_TEXT = 'w:MemberState/text()'
+
 logger = logging.getLogger('wise.msfd')
 
 
@@ -92,12 +106,12 @@ def _get_11_2020_mrus():
 
 def get_mru_usage_per_article():
     out = {
-        'Art. 8-9-10 (2012)': _get_a8910_2012_mrus(),
-        'Art. 11 (2014)': _get_a11_2014_mrus(),
-        'Art. 13-14 (2016)': _get_1314_2016_mrus(),
-        'Art. 17 (8-9-10) (2018)': _get_8910_2018_mrus(),
-        'Art. 18 (2019)': _get_18_2019_mrus(),
-        'Art. 17 (11) (2020)': _get_11_2020_mrus(),
+        ART_8_9_10_2012: _get_a8910_2012_mrus(),
+        ART_11_2014: _get_a11_2014_mrus(),
+        ART_13_14_2016: _get_1314_2016_mrus(),
+        ART_17_8_9_10_2018: _get_8910_2018_mrus(),
+        ART_18_2019: _get_18_2019_mrus(),
+        ART_17_11_2020: _get_11_2020_mrus(),
 
     }
 
@@ -121,14 +135,14 @@ class A34Item(Item):
 
         attrs = [
             ('Member state description', self.member_state_descr),
-            ('Region / subregion description', self.region_subregion),
+            (REGION_SUBREGION_DESCRIPTION, self.region_subregion),
             ('Subdivisions', self.subdivisions),
             ('Marine reporting units description', self.assessment_areas),
-            ('Region or subregion', self.region_or_subregion),
-            ('Member state', self.member_state),
-            ('Area type', self.area_type),
-            ('Marine Reporting Unit', self.mru_id),
-            ('MRU Name', self.marine_reporting_unit),
+            (REGION_OR_SUBREGION, self.region_or_subregion),
+            (MEMBER_STATE, self.member_state),
+            (AREA_TYPE, self.area_type),
+            (MARINE_REPORTING_UNIT, self.mru_id),
+            (MRU_NAME, self.marine_reporting_unit),
         ]
 
         for title, getter in attrs:
@@ -136,7 +150,7 @@ class A34Item(Item):
             setattr(self, title, getter())
 
     def member_state_descr(self):
-        text = xp('w:MemberState/text()', self.description)
+        text = xp(W_MEMBERSTATE_TEXT, self.description)
 
         return text and text[0] or ''
 
@@ -161,7 +175,7 @@ class A34Item(Item):
         return v and v[0] or ''
 
     def member_state(self):
-        v = self.g['w:MemberState/text()']
+        v = self.g[W_MEMBERSTATE_TEXT]
 
         return v and v[0] or ''
 
@@ -206,9 +220,9 @@ class Article34(BaseArticle2012):
     def sort_cols(self, cols):
         sorted_cols = sorted(
             cols, key=lambda _r: (
-                _r['Region / subregion description'],
-                _r['Area type'],
-                _r['Marine Reporting Unit']
+                _r[REGION_SUBREGION_DESCRIPTION],
+                _r[AREA_TYPE],
+                _r[MARINE_REPORTING_UNIT]
             )
         )
 
@@ -270,25 +284,25 @@ class A34Item_2018_mru(Item):
         self.g = RelaxedNode(node, NSMAP)
 
         attrs = [
-            ('Region or subregion', self.region_or_subregion()),
-            ('Member state', self.member_state()),
-            ('Area type', self.area_type()),
-            ('Marine Reporting Unit', self.mru_id()),
-            ('MRU Name', self.marine_reporting_unit()),
+            (REGION_OR_SUBREGION, self.region_or_subregion()),
+            (MEMBER_STATE, self.member_state()),
+            (AREA_TYPE, self.area_type()),
+            (MARINE_REPORTING_UNIT, self.mru_id()),
+            (MRU_NAME, self.marine_reporting_unit()),
         ]
 
         if show_mru_usage:
             attrs.extend([
-                ('Art. 8-9-10 (2012)',
-                 self.check_mru_usage('Art. 8-9-10 (2012)')),
-                ('Art. 11 (2014)', self.check_mru_usage('Art. 11 (2014)')),
-                ('Art. 13-14 (2016)',
-                 self.check_mru_usage('Art. 13-14 (2016)')),
-                ('Art. 17 (8-9-10) (2018)',
-                 self.check_mru_usage('Art. 17 (8-9-10) (2018)')),
-                ('Art. 18 (2019)', self.check_mru_usage('Art. 18 (2019)')),
-                ('Art. 17 (11) (2020)',
-                 self.check_mru_usage('Art. 17 (11) (2020)')),
+                (ART_8_9_10_2012,
+                 self.check_mru_usage(ART_8_9_10_2012)),
+                (ART_11_2014, self.check_mru_usage(ART_11_2014)),
+                (ART_13_14_2016,
+                 self.check_mru_usage(ART_13_14_2016)),
+                (ART_17_8_9_10_2018,
+                 self.check_mru_usage(ART_17_8_9_10_2018)),
+                (ART_18_2019, self.check_mru_usage(ART_18_2019)),
+                (ART_17_11_2020,
+                 self.check_mru_usage(ART_17_11_2020)),
             ])
 
         for title, value in attrs:
@@ -302,7 +316,7 @@ class A34Item_2018_mru(Item):
         mru = self.mru_id()
         mru = mru.replace(' ', '')
 
-        if self.member_state() in ('LV', ) and art == 'Art. 17 (8-9-10) (2018)':
+        if self.member_state() in ('LV', ) and art == ART_17_8_9_10_2018:
             mru = mru.replace('AA', 'AAA')
 
         if mru in MRU_USAGE_PER_ART[art]:
@@ -316,7 +330,7 @@ class A34Item_2018_mru(Item):
         return v and v[0] or ''
 
     def member_state(self):
-        v = self.g['w:MemberState/text()']
+        v = self.g[W_MEMBERSTATE_TEXT]
 
         return v and v[0] or ''
 
@@ -364,7 +378,7 @@ class A34Item_2018_mru_overview(A34Item_2018_mru):
 
 class A34Item_2018_main(Item):
     mrus_template = Template('pt/mrus-table-art34.pt')
-    TRANSLATABLES_EXTRA = ['MRU Name']
+    TRANSLATABLES_EXTRA = [MRU_NAME]
 
     def __init__(self, context, request, description, mru_nodes,
                  root, previous_mrus=None, show_mru_usage=False):
@@ -377,7 +391,7 @@ class A34Item_2018_main(Item):
 
         attrs = [
             ('Member state marine waters', self.member_state_descr),
-            ('Region / subregion description', self.region_subregion),
+            (REGION_SUBREGION_DESCRIPTION, self.region_subregion),
             ('Subdivisions', self.subdivisions),
             ('Marine reporting units description', self.assessment_areas),
         ]
@@ -392,13 +406,13 @@ class A34Item_2018_main(Item):
             item = A34Item_2018_mru(node, show_mru_usage)
             mrus.append(item)
 
-        sorted_mrus = sorted(mrus, key=lambda x: x['Marine Reporting Unit'])
+        sorted_mrus = sorted(mrus, key=lambda x: x[MARINE_REPORTING_UNIT])
         self._mrus = sorted_mrus
         self.available_mrus = [
-            x['Marine Reporting Unit'] for x in sorted_mrus
+            x[MARINE_REPORTING_UNIT] for x in sorted_mrus
         ]
         self.available_regions = set(
-            [x['Region or subregion'] for x in sorted_mrus]
+            [x[REGION_OR_SUBREGION] for x in sorted_mrus]
         )
         self.previous_mrus = previous_mrus or []
         item_labels = sorted_mrus and list(sorted_mrus[0].keys()) or ""
@@ -478,17 +492,17 @@ class A34Item_2018_main(Item):
     def sort_mrus(self, cols):
         sorted_cols = sorted(
             cols, key=lambda _r: (
-                _r['Member state'],
-                _r['Region or subregion'],
-                _r['Marine Reporting Unit'],
-                _r['MRU Name']
+                _r[MEMBER_STATE],
+                _r[REGION_OR_SUBREGION],
+                _r[MARINE_REPORTING_UNIT],
+                _r[MRU_NAME]
             )
         )
 
         return sorted_cols
 
     def member_state_descr(self):
-        text = xp('w:MemberState/text()', self.description)
+        text = xp(W_MEMBERSTATE_TEXT, self.description)
 
         return text and text[0] or ''
 
@@ -551,13 +565,13 @@ class A34Item_2018_overview(A34Item_2018_main):
             item = A34Item_2018_mru_overview(row)
             mrus.append(item)
 
-        sorted_mrus = sorted(mrus, key=lambda x: x['Marine Reporting Unit'])
+        sorted_mrus = sorted(mrus, key=lambda x: x[MARINE_REPORTING_UNIT])
         self._mrus = sorted_mrus
         self.available_mrus = [
-            x['Marine Reporting Unit'] for x in sorted_mrus
+            x[MARINE_REPORTING_UNIT] for x in sorted_mrus
         ]
         self.available_regions = set(
-            [x['Region or subregion'] for x in sorted_mrus]
+            [x[REGION_OR_SUBREGION] for x in sorted_mrus]
         )
         self.previous_mrus = previous_mrus or []
         item_labels = sorted_mrus and list(sorted_mrus[0].keys()) or []

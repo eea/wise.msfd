@@ -1,8 +1,8 @@
 (function(window, document, $){
   function makeSelect(parent, data, title) {
-    $d = $("<div>");
+    var $d = $("<div>");
     $d.append($("<label>").text(title));
-    $select = $("<select>");
+    var $select = $("<select>");
     $(data).each(function(){
       var $opt = $("<option>")
         .attr('value', this.u)
@@ -18,9 +18,9 @@
 
   function getChild(data, childName) {
     var res = null;
-    $(data).each(function(){
-      if (this.i == childName) {
-        res = this;
+    $(data).each(function (index) {
+      if (data[index].i == childName) {
+        res = data[index];
       }
     });
     return res;
@@ -29,14 +29,14 @@
   function setupNavigation(data) {
     var countries = getChild(data, 'national-descriptors-assessments')['c'];
     var $parent = $('#compliance-nav');
-    makeSelect($parent, countries, 'Countries', function(){});
-    makeSelect($parent, countries[0].c, 'Regions', function(){});
-    makeSelect($parent, countries[0].c[0].c, 'Descriptors', function(){});
-    makeSelect($parent, countries[0].c[0].c[0].c, 'Articles', function(){});
+    makeSelect($parent, countries, 'Countries');
+    makeSelect($parent, countries[0].c, 'Regions');
+    makeSelect($parent, countries[0].c[0].c, 'Descriptors');
+    makeSelect($parent, countries[0].c[0].c[0].c, 'Articles');
     makeSelect($parent, [
       {t: '2012', u: ''},
       {t: '2018', u:''}
-    ], 'Version', function(){});
+    ], 'Version');
   }
 
   $(document).ready(function($){

@@ -19,6 +19,27 @@ class IRecommendationStorage(Interface):
     Keys will be the recommendation code
     """
 
+    def __getitem__(key):
+        """Return the value stored for the given key"""
+
+    def __setitem__(key, value):
+        """Store the value for the given key"""
+
+    def __delitem__(key):
+        """Remove the value stored for the given key"""
+
+    def __contains__(key):
+        """Return True if a value is stored for the given key"""
+
+    def __len__():
+        """Return the number of stored items"""
+
+    def __iter__():
+        """Iterate over the stored keys"""
+
+    def get(key, default=None):
+        """Return the value stored for the given key, or default"""
+
 
 class IComplianceModuleMarker(Interface):
     """ A marker interface for request that happens inside compliance folder

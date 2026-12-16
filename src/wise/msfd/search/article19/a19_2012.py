@@ -48,7 +48,7 @@ class Article192012(EmbeddedForm):
     fields = Fields(interfaces.IRegionSubregionsArt19)
     fields['region_subregions'].widgetFactory = CheckBoxFieldWidget
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
 
         return Article19MemberStates(self, self.request)
 
@@ -58,7 +58,7 @@ class Article19MemberStates(EmbeddedForm):
     fields = Fields(interfaces.ICountryArt19)
     fields['member_states'].widgetFactory = CheckBoxFieldWidget
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
 
         return Article19Display(self, self.request)
 
@@ -75,7 +75,7 @@ class Article19Display(ItemDisplayForm):
         date = self.item.DateStamp
         try:
             date = datetime.strptime(date, '%d%m%Y').strftime('%Y %b %d')
-        except:
+        except Exception:
             pass
 
         return date

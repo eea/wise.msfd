@@ -32,6 +32,7 @@ from wise.msfd.explorer.providers.base import (
     Facet,
     TextFacet,
 )
+from wise.msfd.explorer.providers.groups import LOCATION, UNIT
 from wise.msfd.explorer.providers.summary import (
     bar_chart,
     card,
@@ -100,46 +101,42 @@ class Article4Cycle2012Provider(BaseProvider):
             'Country',
             'MemberState',
             labeler=country_label,
+            group=LOCATION,
         ),
         Facet(
             'region_subregions',
             'Region and Subregion',
             'RegionSubRegions',
             labeler=glossary_label,
-        ),
-        Facet(
-            'area_types',
-            'Area Type',
-            'AreaType',
-            labeler=glossary_label,
+            group=LOCATION,
         ),
         TextFacet(
             'mru_id',
             'MRU identifier (ID)',
             'MarineUnitID',
             placeholder='Search by MRU identifier...',
+            group=UNIT,
         ),
         TextFacet(
             'mru_name',
             'MRU name',
             'MarineUnits_ReportingAreas',
             placeholder='Search by MRU name...',
+            group=UNIT,
         ),
+        Facet(
+            'area_types',
+            'Area Type',
+            'AreaType',
+            labeler=glossary_label,
+            group=UNIT,
+        ),
+
     )
 
-    def build_group_meta(self, session, group_keys):
-        """Country description text, keyed by the member state code."""
-        keys = [key for key in group_keys if key]
-
-        if not keys:
-            return {}
-
+    def _imports_by_country(self, session, keys):
+        """Map each country code to its article 4 import id."""
         area_ids = self.mapper
-        descr = sql.t_MSFD4_GeograpicalAreasDescription
-
-        # Each country reports a single import; map country -> import id first,
-        # then fetch the description text for those imports. Two small queries
-        # avoid joining/aggregating the wide text columns.
         import_by_country = {}
 
         for country, import_id in (
@@ -153,28 +150,51 @@ class Article4Cycle2012Provider(BaseProvider):
         ):
             import_by_country.setdefault(country, import_id)
 
+        return import_by_country
+
+    def _area_descriptions(self, session, import_ids):
+        """Map each import id to its (region, subdivisions, areas) values."""
+        descr = sql.t_MSFD4_GeograpicalAreasDescription
+        descriptions = {}
+
+        if not import_ids:
+            return descriptions
+
+        for import_id, region, subdivisions, assessment_areas in (
+            session.query(
+                descr.c.MSFD4_GeograpicalAreasDescription_Import,
+                descr.c.RegionSubregion,
+                descr.c.Subdivisions,
+                descr.c.AssessmentAreas,
+            ).filter(
+                descr.c.MSFD4_GeograpicalAreasDescription_Import.in_(
+                    import_ids
+                )
+            )
+        ):
+            descriptions[import_id] = (
+                region, subdivisions, assessment_areas
+            )
+
+        return descriptions
+
+    def build_group_meta(self, session, group_keys):
+        """Country description text, keyed by the member state code."""
+        keys = [key for key in group_keys if key]
+
+        if not keys:
+            return {}
+
+        # Each country reports a single import; map country -> import id first,
+        # then fetch the description text for those imports. Two small queries
+        # avoid joining/aggregating the wide text columns.
+        import_by_country = self._imports_by_country(session, keys)
+
         import_ids = [
             import_id for import_id in import_by_country.values()
             if import_id is not None
         ]
-        descriptions = {}
-
-        if import_ids:
-            for import_id, region, subdivisions, assessment_areas in (
-                session.query(
-                    descr.c.MSFD4_GeograpicalAreasDescription_Import,
-                    descr.c.RegionSubregion,
-                    descr.c.Subdivisions,
-                    descr.c.AssessmentAreas,
-                ).filter(
-                    descr.c.MSFD4_GeograpicalAreasDescription_Import.in_(
-                        import_ids
-                    )
-                )
-            ):
-                descriptions[import_id] = (
-                    region, subdivisions, assessment_areas
-                )
+        descriptions = self._area_descriptions(session, import_ids)
 
         labels = (
             ('region', u'Region / Subregion'),
@@ -189,15 +209,15 @@ class Article4Cycle2012Provider(BaseProvider):
             if not values:
                 continue
 
-            fields = []
-
-            for (key, label), value in zip(labels, values):
-                if value and str(value).strip():
-                    fields.append({
-                        'key': key,
-                        'label': label,
-                        'value': str(value).strip(),
-                    })
+            fields = [
+                {
+                    'key': key,
+                    'label': label,
+                    'value': str(value).strip(),
+                }
+                for (key, label), value in zip(labels, values)
+                if value and str(value).strip()
+            ]
 
             if fields:
                 meta[country] = {'fields': fields}
@@ -249,16 +269,16 @@ class Article4Cycle2012Provider(BaseProvider):
                     None,
                     'tint',
                 ),
-                card(
-                    'countries',
-                    'Countries',
-                    len(country_points),
-                    None,
-                    'Countries match your selection',
-                    [],
-                    None,
-                    'flag',
-                ),
+                # card(
+                #     'countries',
+                #     'Countries',
+                #     len(country_points),
+                #     None,
+                #     'Countries match your selection',
+                #     [],
+                #     None,
+                #     'flag',
+                # ),
                 card(
                     'regions',
                     'Regions / Subregions',

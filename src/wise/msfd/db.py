@@ -21,13 +21,15 @@ from six.moves import zip
 from . import sql, sql2018
 from .utils import db_result_key, group_query
 
+MSFD_DATABASE_IS_TIMED_OUT = "MSFD database is timed out"
+
 
 env = os.environ.get
 CRESTEDDUCK_HOST = env('CRESTEDDUCK_HOST', '')
 CRESTEDDUCK_DOMAIN = env('CRESTEDDUCK_DOMAIN', '')
 CRESTEDDUCK_USER = env('CRESTEDDUCK_USER', '')
 CRESTEDDUCK_PASSWORD = env('CRESTEDDUCK_PASSWORD', '')
-DSN = env('MSFDURI', 'mssql+pymssql://SA:bla3311!@msdb')  # ?charset=utf8mb4
+DSN = env('MSFDURI', '')
 USE_MOCKSESSION = env('USE_MOCKSESSION', False)
 DBS = {
     '2012': env('MSFD_db_default', 'MarineDB_public'),
@@ -216,10 +218,10 @@ def _make_session_crestedduck(db_name=None):
     print("#USING crestedduck")
 
     dsn = ("mssql+pymssql://{}\\{}:{}@{}:1433".format(
-            CRESTEDDUCK_DOMAIN,
-            CRESTEDDUCK_USER,
-            CRESTEDDUCK_PASSWORD,
-            CRESTEDDUCK_HOST)
+        CRESTEDDUCK_DOMAIN,
+        CRESTEDDUCK_USER,
+        CRESTEDDUCK_PASSWORD,
+        CRESTEDDUCK_HOST)
     )
 
     # Append the database to the DSN so every new physical connection (initial
@@ -262,7 +264,7 @@ def get_unique_from_table(table, column):
             .order_by(col)
     except Exception:
         sess.rollback()
-        logger.exception("MSFD database is timed out")
+        logger.exception(MSFD_DATABASE_IS_TIMED_OUT)
         return []
 
     return sorted([x[0] for x in res])
@@ -283,9 +285,9 @@ def get_unique_from_mapper(mapper_class, column, *conditions, **kwargs):
             .order_by(col)
 
         res_unicode = [six.text_type(x[0]).strip() for x in res]
-    except:
+    except Exception:
         sess.rollback()
-        logger.exception("MSFD database is timed out")
+        logger.exception(MSFD_DATABASE_IS_TIMED_OUT)
         return []
 
     if raw:
@@ -314,7 +316,7 @@ def get_unique_from_mapper_join(
         ).order_by(order_field)
     except Exception:
         sess.rollback()
-        logger.exception("MSFD database is timed out")
+        logger.exception(MSFD_DATABASE_IS_TIMED_OUT)
         return []
 
     total = q.count()
@@ -334,7 +336,7 @@ def get_all_columns_from_mapper(mapper_class, column, *conditions, **kw):
         res = sess.query(mapper_class).filter(*conditions).order_by(col)
     except Exception:
         sess.rollback()
-        logger.exception("MSFD database is timed out")
+        logger.exception(MSFD_DATABASE_IS_TIMED_OUT)
         return []
 
     return_value = [x for x in res]
@@ -375,7 +377,7 @@ def get_marine_unit_ids(**data):
         )
     except Exception:
         sess.rollback()
-        logger.exception("MSFD database is timed out")
+        logger.exception(MSFD_DATABASE_IS_TIMED_OUT)
         return []
 
     l = sorted([x[0] for x in query])
@@ -393,22 +395,17 @@ def get_marine_unit_ids(**data):
 
 
 # @cache(db_result_key)
-def get_collapsed_item(mapper_class, klass_join, order_field, collapses,
-                       *conditions, **kwargs):
-    """ Group items
-    """
-    page = kwargs.get('page', 0)
-    mc_join_cols = kwargs.get('mc_join_cols', [])
-    sess = session()
+def _collapsed_columns(mapper_class, collapses):
+    """Return the mapper columns that are not part of the collapsed fields"""
 
-    order_field = getattr(mapper_class, order_field)
-    cols = []
     blacklist = []
 
     for d in collapses:
         for k, v in d.items():
             blacklist.append(k)
             blacklist.extend(v)
+
+    cols = []
 
     for name, var in vars(mapper_class).items():
         if name in blacklist:
@@ -427,28 +424,12 @@ def get_collapsed_item(mapper_class, klass_join, order_field, collapses,
 
         cols.append(name)
 
-    mapped_cols_join = [getattr(klass_join, n) for n in mc_join_cols]
-    mapped_cols = [getattr(mapper_class, n) for n in cols]
-    all_cols = mapped_cols + mapped_cols_join
+    return cols
 
-    try:
-        q = sess.query(*all_cols).join(klass_join).filter(*
-                                                          conditions).distinct()
-        all_items = q.all()
-    except Exception:
-        sess.rollback()
-        logger.exception("MSFD database is timed out")
-        return []
 
-    total = len(all_items)
-    item_values = all_items[page]
-    # print("Item values", item_values)
-    # item = q.offset(page).limit(1).first()
-    # total = q.count()
-
-    collapse_conditions = [mc == v for mc, v in zip(mapped_cols, item_values)]
-    # item = mapper_class(**{c: v for c, v in zip(cols, item_values)})
-    item = item_values
+def _collapsed_extra_data(sess, mapper_class, collapses,
+                          collapse_conditions):
+    """Return the collapsed extra data, or None on database errors"""
 
     extra_data = {}
 
@@ -461,7 +442,50 @@ def get_collapsed_item(mapper_class, klass_join, order_field, collapses,
                 extra_data[k] = group_query(q, k)
     except Exception:
         sess.rollback()
-        logger.exception("MSFD database is timed out")
+        logger.exception(MSFD_DATABASE_IS_TIMED_OUT)
+        return None
+
+    return extra_data
+
+
+def get_collapsed_item(mapper_class, klass_join, order_field, collapses,
+                       *conditions, **kwargs):
+    """ Group items
+    """
+    page = kwargs.get('page', 0)
+    mc_join_cols = kwargs.get('mc_join_cols', [])
+    sess = session()
+
+    order_field = getattr(mapper_class, order_field)
+    cols = _collapsed_columns(mapper_class, collapses)
+
+    mapped_cols_join = [getattr(klass_join, n) for n in mc_join_cols]
+    mapped_cols = [getattr(mapper_class, n) for n in cols]
+    all_cols = mapped_cols + mapped_cols_join
+
+    try:
+        q = sess.query(*all_cols).join(klass_join).filter(*
+                                                          conditions).distinct()
+        all_items = q.all()
+    except Exception:
+        sess.rollback()
+        logger.exception(MSFD_DATABASE_IS_TIMED_OUT)
+        return []
+
+    total = len(all_items)
+    item_values = all_items[page]
+    # print("Item values", item_values)
+    # item = q.offset(page).limit(1).first()
+    # total = q.count()
+
+    collapse_conditions = [mc == v for mc, v in zip(mapped_cols, item_values)]
+    # item = mapper_class(**{c: v for c, v in zip(cols, item_values)})
+    item = item_values
+
+    extra_data = _collapsed_extra_data(
+        sess, mapper_class, collapses, collapse_conditions)
+
+    if extra_data is None:
         return []
 
     return [total, item, extra_data]
@@ -485,7 +509,7 @@ def get_item_by_conditions(mapper_class, order_field, *conditions, **kwargs):
         ).order_by(order_field)
     except Exception:
         sess.rollback()
-        logger.exception("MSFD database is timed out")
+        logger.exception(MSFD_DATABASE_IS_TIMED_OUT)
         return []
 
     total = q.count()
@@ -517,7 +541,7 @@ def get_item_by_conditions_table(table, order_field, *conditions, **kwargs):
         ).order_by(order_field)
     except Exception:
         sess.rollback()
-        logger.exception("MSFD database is timed out")
+        logger.exception(MSFD_DATABASE_IS_TIMED_OUT)
         return []
 
     total = q.count()
@@ -550,7 +574,7 @@ def get_item_by_conditions_joined(
         ).order_by(order_field)
     except Exception:
         sess.rollback()
-        logger.exception("MSFD database is timed out")
+        logger.exception(MSFD_DATABASE_IS_TIMED_OUT)
         return []
 
     total = q.count()
@@ -576,7 +600,7 @@ def get_item_by_conditions_art_6(
         ).order_by(order_field)
     except Exception:
         sess.rollback()
-        logger.exception("MSFD database is timed out")
+        logger.exception(MSFD_DATABASE_IS_TIMED_OUT)
         return []
 
     q = [x for x in q]
@@ -612,9 +636,9 @@ def get_table_records(columns, *conditions, **kwargs):
     sess = session()
     try:
         q = sess.query(*columns).filter(*conditions)
-    except:
+    except Exception:
         sess.rollback()
-        logger.exception("MSFD database is timed out")
+        logger.exception(MSFD_DATABASE_IS_TIMED_OUT)
         return []
 
     if order_by:
@@ -634,9 +658,9 @@ def get_available_marine_unit_ids(marine_unit_ids, klass):
         q = sess.query(klass.MarineUnitID).filter(
             klass.MarineUnitID.in_(marine_unit_ids)
         ).order_by(klass.MarineUnitID).distinct()
-    except:
+    except Exception:
         sess.rollback()
-        logger.exception("MSFD database is timed out")
+        logger.exception(MSFD_DATABASE_IS_TIMED_OUT)
         return []
 
     q = [x for x in q]
@@ -653,9 +677,9 @@ def count_items(primary, *conditions):
     fc = func.count(primary)
     try:
         count = sess.query(fc).filter(*conditions)[0][0]
-    except:
+    except Exception:
         sess.rollback()
-        logger.exception("MSFD database is timed out")
+        logger.exception(MSFD_DATABASE_IS_TIMED_OUT)
         return []
 
     return count
@@ -675,9 +699,9 @@ def get_marine_unit_id_names(marine_unit_ids):
             .filter(t.c.MarineUnitID.in_(marine_unit_ids))\
             .order_by(t.c.MarineUnits_ReportingAreas)\
             .distinct()
-    except:
+    except Exception:
         sess.rollback()
-        logger.exception("MSFD database is timed out")
+        logger.exception(MSFD_DATABASE_IS_TIMED_OUT)
         return []
 
     q = [x for x in q]
@@ -696,9 +720,9 @@ def get_related_record(klass, column, rel_id):
             getattr(klass, column) == rel_id
         )
         item = q.first()
-    except:
+    except Exception:
         sess.rollback()
-        logger.exception("MSFD database is timed out")
+        logger.exception(MSFD_DATABASE_IS_TIMED_OUT)
         return []
 
     return [q.count(), item]
@@ -713,9 +737,9 @@ def get_related_record_join(klass, klass_join, column, rel_id):
             getattr(klass_join, column) == rel_id
         )
         item = q.first()
-    except:
+    except Exception:
         sess.rollback()
-        logger.exception("MSFD database is timed out")
+        logger.exception(MSFD_DATABASE_IS_TIMED_OUT)
         return [0, {}]
 
     return [q.count(), item]
@@ -741,7 +765,7 @@ def get_all_records(mapper, *conditions, **kw):
 
     except Exception:
         sess.rollback()
-        logger.exception("MSFD database is timed out")
+        logger.exception(MSFD_DATABASE_IS_TIMED_OUT)
         return [0, []]
 
     return [count, q]
@@ -757,7 +781,7 @@ def get_all_specific_columns(columns, *conditions, **kw):
         count = len(q)
     except Exception:
         sess.rollback()
-        logger.exception("MSFD database is timed out")
+        logger.exception(MSFD_DATABASE_IS_TIMED_OUT)
         return [0, []]
 
     return [count, q]
@@ -778,7 +802,7 @@ def get_all_records_ordered(table, order_cols, *conditions):
             order_by(*order_by).distinct()
     except Exception:
         sess.rollback()
-        logger.exception("MSFD database is timed out")
+        logger.exception(MSFD_DATABASE_IS_TIMED_OUT)
         return []
 
     # print q
@@ -804,9 +828,9 @@ def get_all_records_distinct_ordered(table, order_col, exclude, *conditions):
             order_by(table.c.MarineReportingUnit, col)
 
         q_unique = q.with_entities(*col_needed).distinct()
-    except:
+    except Exception:
         sess.rollback()
-        logger.exception("MSFD database is timed out")
+        logger.exception(MSFD_DATABASE_IS_TIMED_OUT)
         return []
 
     q_unique = [x for x in q_unique]
@@ -828,7 +852,7 @@ def get_all_records_outerjoin(mapper_class, klass_join, *conditions, **kw):
             klass_join).filter(*conditions)
     except Exception:
         sess.rollback()
-        logger.exception("MSFD database is timed out")
+        logger.exception(MSFD_DATABASE_IS_TIMED_OUT)
         return []
 
     res = [x for x in res]
@@ -845,7 +869,7 @@ def get_all_records_join(columns, klass_join, *conditions, **kw):
         q = sess.query(*columns).join(klass_join).filter(*conditions)
     except Exception:
         sess.rollback()
-        logger.exception("MSFD database is timed out")
+        logger.exception(MSFD_DATABASE_IS_TIMED_OUT)
         return []
 
     q = [x for x in q]
@@ -863,7 +887,7 @@ def compliance_art8_join(columns, mc_join1, mc_join2, *conditions):
         )
     except Exception:
         sess.rollback()
-        logger.exception("MSFD database is timed out")
+        logger.exception(MSFD_DATABASE_IS_TIMED_OUT)
         return []
 
     q = [x for x in q]
@@ -889,7 +913,7 @@ def latest_import_ids_2018():
         res = sess.query(mc).join(mc_v, mc.Id == mc_v.c.Id).filter(*conditions)
     except Exception:
         sess.rollback()
-        logger.exception("MSFD database is timed out")
+        logger.exception(MSFD_DATABASE_IS_TIMED_OUT)
         return []
 
     groups = defaultdict(int)
@@ -918,7 +942,7 @@ def get_competent_auth_data(*conditions, **kw):
         data = [x for x in query]
     except Exception:
         sess.rollback()
-        logger.exception("MSFD database is timed out")
+        logger.exception(MSFD_DATABASE_IS_TIMED_OUT)
         return []
 
     filtered_data = []
@@ -976,19 +1000,19 @@ def get_a11_regions_countries():
                 .join(mp, mp.Id == t.IdMonitoringProgramme) \
                 .join(rep, rep.Id == mp.IdReportedInformation) \
                 .join(t_mru,
-                    and_(t.MarineReportingUnit == t_mru.MarineReportingUnitId,
-                        rep.CountryCode == t_mru.CountryCode)) \
+                      and_(t.MarineReportingUnit == t_mru.MarineReportingUnitId,
+                           rep.CountryCode == t_mru.CountryCode)) \
                 .distinct()
         except Exception:
             sess.rollback()
-            logger.exception("MSFD database is timed out")
+            logger.exception(MSFD_DATABASE_IS_TIMED_OUT)
             return []
 
         res = [x for x in q]
 
-    except:
+    except Exception:
         sess.rollback()
-        logger.exception("MSFD database is timed out")
+        logger.exception(MSFD_DATABASE_IS_TIMED_OUT)
         return []
 
     return res
@@ -1010,7 +1034,7 @@ def get_a11_descr_prog_code():
         res = [x for x in q]
     except Exception:
         sess.rollback()
-        logger.exception("MSFD database is timed out")
+        logger.exception(MSFD_DATABASE_IS_TIMED_OUT)
         return []
 
     return res
@@ -1049,7 +1073,7 @@ def get_all_data_from_view_Art8(country_code):
             .distinct()
     except Exception:
         sess.rollback()
-        logger.exception("MSFD database is timed out")
+        logger.exception(MSFD_DATABASE_IS_TIMED_OUT)
         return []
 
     out = [x for x in q]
@@ -1124,13 +1148,16 @@ def get_all_data_from_view_art13(country_code):
         t.c.CountryCode == country_code
     ]
 
-    _, q = get_all_records_ordered(
-        t,
-        (),
-        *conditions
-    )
+    try:
+        _, q = get_all_records_ordered(
+            t,
+            (),
+            *conditions
+        )
 
-    res = [x for x in q]
+        res = [x for x in q]
+    except Exception:
+        return []
 
     return res
 
@@ -1144,12 +1171,15 @@ def get_all_data_from_view_art14(country_code):
         t.c.CountryCode == country_code
     ]
 
-    _, q = get_all_records(
-        t,
-        *conditions
-    )
+    try:
+        _, q = get_all_records(
+            t,
+            *conditions
+        )
 
-    res = [x for x in q]
+        res = [x for x in q]
+    except Exception:
+        return []
 
     return res
 
@@ -1170,7 +1200,7 @@ def is_art8_report_available_2018(region, country_code, descriptor):
         q = sess.query(mapper).filter(*conditions).limit(1)
     except Exception:
         sess.rollback()
-        logger.exception("MSFD database is timed out")
+        logger.exception(MSFD_DATABASE_IS_TIMED_OUT)
         return False
 
     return q.count() > 0
@@ -1193,7 +1223,7 @@ def is_art9_report_available_2018(region, country_code, descriptor):
         q = sess.query(mapper).filter(*conditions).limit(1)
     except Exception:
         sess.rollback()
-        logger.exception("MSFD database is timed out")
+        logger.exception(MSFD_DATABASE_IS_TIMED_OUT)
         return False
 
     return q.count() > 0

@@ -29,6 +29,8 @@ from ..vocabulary import REGIONAL_DESCRIPTORS_REGIONS
 from .base import BaseRegComplianceView
 import six
 
+COMMISSION_TECHNICAL_ASSESSMENT_REGIONAL = 'Commission technical assessment - regional'
+
 
 RegionStatus = namedtuple('CountryStatus',
                           ['name', 'countries', 'status', 'state_id', 'url'])
@@ -148,7 +150,7 @@ class RegDescRegionOverviewAssessments(RegionalDescriptorRegionsOverview,
     def get_url_art12_2012(self):
         article = 'Article 12 (Art.8-9-10)'
         country_code = self.country_region_code
-        report_type = 'Commission technical assessment - regional'
+        report_type = COMMISSION_TECHNICAL_ASSESSMENT_REGIONAL
         task_product = 'Assessment of 2012 Art. 8-9-10 reports'
 
         return self.get_msfd_url(article, country_code,
@@ -157,7 +159,7 @@ class RegDescRegionOverviewAssessments(RegionalDescriptorRegionsOverview,
     def get_url_art12_2014(self):
         article = 'Article 12 (Art.11)'
         country_code = self.country_region_code
-        report_type = 'Commission technical assessment - regional'
+        report_type = COMMISSION_TECHNICAL_ASSESSMENT_REGIONAL
         task_product = 'Assessment of 2014 Art. 11 reports'
 
         return self.get_msfd_url(article, country_code,
@@ -166,7 +168,7 @@ class RegDescRegionOverviewAssessments(RegionalDescriptorRegionsOverview,
     def get_url_art12_2016(self):
         article = 'Article 16 (Art.13-14)'
         country_code = self.country_region_code
-        report_type = 'Commission technical assessment - regional'
+        report_type = COMMISSION_TECHNICAL_ASSESSMENT_REGIONAL
         task_product = 'Assessment of 2016 Art. 13-14 reports'
 
         return self.get_msfd_url(article, country_code,
@@ -243,7 +245,7 @@ class RegionalDescriptorArticleView(BaseRegComplianceView,
 
                 try:
                     unicode_value = six.text_type(value)
-                except:
+                except Exception:
                     unicode_value = six.text_type(value.decode('utf-8'))
 
                 worksheet.write(row_index, i, unicode_value or '')

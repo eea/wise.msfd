@@ -44,7 +44,15 @@ from zope.schema import Text
 
 from .base import BaseComplianceView
 
-logger = logging.getLogger('wise.msfd')
+RECOMMENDATIONS_FOR_MEMBER_STATE = u'Recommendations for Member State'
+PROGRESS_SINCE_2016 = u'Progress since 2016'
+NOT_RELEVANT = 'Not relevant'
+WISE_MSFD = 'wise.msfd'
+LITERAL = "{} ({})"
+PROGRESS_SINCE_2012 = u'Progress since 2012'
+ASSESSMENT_SUMMARY = u'Assessment summary'
+
+logger = logging.getLogger(WISE_MSFD)
 
 
 REGION_RE = re.compile('.+\s\((?P<region>.+)\)$')
@@ -271,54 +279,54 @@ additional_fields = {
 }
 
 summary_fields = (
-    ('assessment_summary', u'Assessment summary'),
-    ('progress', u'Progress since 2012'),
-    ('recommendations', u'Recommendations for Member State'),
+    ('assessment_summary', ASSESSMENT_SUMMARY),
+    ('progress', PROGRESS_SINCE_2012),
+    ('recommendations', RECOMMENDATIONS_FOR_MEMBER_STATE),
 )
 
 summary_fields_2016_a13 = (
     ('assessment_summary', u'Article 13 – Adequacy assessment conclusions'),
-    ('progress', u'Progress since 2016'),
-    ('recommendations', u'Recommendations for Member State'),
+    ('progress', PROGRESS_SINCE_2016),
+    ('recommendations', RECOMMENDATIONS_FOR_MEMBER_STATE),
 )
 
 summary_fields_2016_a14 = (
     ('assessment_summary', u'Article 14 – Adequacy assessment conclusions'),
-    ('progress', u'Progress since 2016'),
-    ('recommendations', u'Recommendations for Member State'),
+    ('progress', PROGRESS_SINCE_2016),
+    ('recommendations', RECOMMENDATIONS_FOR_MEMBER_STATE),
 )
 
 summary_fields_2016_a13_complete = (
     # ('structure', u'Structure and logic of the POM text report'),
     ('assessment_summary', u'Article 13 – Completeness assessment conclusions'),
     # ('progress', u'Progress since 2016'),
-    ('recommendations', u'Recommendations for Member State'),
+    ('recommendations', RECOMMENDATIONS_FOR_MEMBER_STATE),
 )
 
 summary_fields_2016_a14_complete = (
     # ('structure', u'Structure and logic of the POM text report'),
     ('assessment_summary', u'Article 14 – Completeness assessment conclusions'),
     # ('progress', u'Progress since 2016'),
-    ('recommendations', u'Recommendations for Member State'),
+    ('recommendations', RECOMMENDATIONS_FOR_MEMBER_STATE),
 )
 
 summary_fields_2016_cross = (
     # ('structure', u'Structure and logic of the POM text report'),
     ('assessment_summary', u'Cross-cutting assessment conclusions'),
-    ('progress', u'Progress since 2016'),
-    ('recommendations', u'Recommendations for Member State'),
+    ('progress', PROGRESS_SINCE_2016),
+    ('recommendations', RECOMMENDATIONS_FOR_MEMBER_STATE),
 )
 
 reg_summary_fields = (
-    ('assessment_summary', u'Assessment summary'),
-    ('progress', u'Progress since 2012'),
+    ('assessment_summary', ASSESSMENT_SUMMARY),
+    ('progress', PROGRESS_SINCE_2012),
     ('recommendations', u'Recommendations'),
 )
 
 progress_fields = (
-    ('assessment_summary', u'Assessment summary'),
-    ('progress', u'Progress since 2012'),
-    ('recommendations', u'Recommendations for Member State'),
+    ('assessment_summary', ASSESSMENT_SUMMARY),
+    ('progress', PROGRESS_SINCE_2012),
+    ('recommendations', RECOMMENDATIONS_FOR_MEMBER_STATE),
 )
 
 help_template = PageTemplateFile(os.path.join(
@@ -419,7 +427,7 @@ def render_question_guidance(question_id):
     )
     try:
         text = template()
-    except:
+    except Exception:
         text = ''
 
     return text
@@ -440,7 +448,7 @@ def get_assessment_data_2012_db(*args):
     descriptor = descriptor.split('.')[0]
 
     res = []
-    csv_f = resource_filename('wise.msfd', 'data/COM_Assessments_2012.csv')
+    csv_f = resource_filename(WISE_MSFD, 'data/COM_Assessments_2012.csv')
 
     with open(csv_f, 'rt') as csvfile:
         csv_file = csv.reader(csvfile, delimiter=';', quotechar='"')
@@ -491,7 +499,7 @@ def get_assessment_data_2016_art1314(*args):
     region = _get_csv_region(region)
 
     res = []
-    csv_f = resource_filename('wise.msfd',
+    csv_f = resource_filename(WISE_MSFD,
                               'data/National_assessments_Art_1314_2016.csv')
 
     with open(csv_f, 'rt') as csvfile:
@@ -526,6 +534,94 @@ def get_assessment_data_2016_art1314(*args):
     return results
 
 
+def _read_csv_rows(filename, delimiter=';', quotechar='"'):
+    """Return the rows of a csv data file"""
+
+    res = []
+    csv_f = resource_filename(WISE_MSFD, filename)
+
+    with open(csv_f, 'rt') as csvfile:
+        csv_file = csv.reader(
+            csvfile, delimiter=delimiter, quotechar=quotechar)
+
+        for row in csv_file:
+            res.append(row)
+
+    return res
+
+
+def _split_descriptors(value):
+    """Split the Descriptors cell of a csv row into a list of descriptors"""
+
+    if '/' in value:
+        return value.strip().split('/')
+
+    if u'\u2013' in value:
+        return [value]
+
+    return value.strip().split(', ')
+
+
+def _recommendation_title(row_title):
+    """Return the display title of a recommendation row"""
+
+    if row_title == 'General':
+        return 'General recommendations'
+
+    if row_title == 'Exceptions':
+        return 'Recommendations on exceptions'
+
+    return 'Descriptor recommendations'
+
+
+def _recommendation_matches(descriptor, descriptor_alt, _desc):
+    """Return True if a recommendation row applies to the descriptor"""
+
+    if isinstance(descriptor_alt, (list, tuple)):
+        if (not set(descriptor_alt).intersection(set(_desc))
+                and descriptor not in _desc):
+            return 'General' in _desc or 'Exceptions' in _desc
+
+        return True
+
+    if descriptor in _desc:
+        return True
+
+    return 'General' in _desc and 'Exceptions' in _desc
+
+
+def _assessment_matches(descriptor, _desc):
+    """Return True if an overall assessment row applies to the descriptor"""
+
+    if isinstance(descriptor, (list, tuple)):
+        return bool(set(descriptor).intersection(set(_desc)))
+
+    return descriptor in _desc or 'General' in _desc
+
+
+def _set_not_relevant_phase(phase_scores):
+    """Mark a phase as not relevant"""
+
+    phase_scores['conclusion'] = ('-', NOT_RELEVANT)
+    phase_scores['color'] = 0
+    phase_scores['score'] = '/'
+
+
+def _set_scored_phase_conclusion(view, phase_scores, score_val, article):
+    """Set the conclusion and color of a scored phase"""
+
+    if article in ('Art13', 'Art14', 'Art13Completeness',
+                   'Art13Completeness', 'Art1314CrossCutting'):
+        phase_scores['conclusion'] = (
+            score_val, view.get_conclusion_2022(score_val))
+        phase_scores['color'] = view.get_color_for_score_2022(score_val)
+
+        return
+
+    phase_scores['conclusion'] = (score_val, view.get_conclusion(score_val))
+    phase_scores['color'] = view.get_color_for_score(score_val)
+
+
 def get_recommendation_data_2016_art1314(*args):
     """ Returns the recommendation for 2016, 
         from Recommendations_Art_13_2016.csv
@@ -535,27 +631,11 @@ def get_recommendation_data_2016_art1314(*args):
 
     descriptor_alt = _get_csv_descriptor(descriptor)
 
-    res = []
-    csv_f = resource_filename('wise.msfd',
-                              'data/Recommendations_Art_13_2016.csv')
-
-    with open(csv_f, 'rt') as csvfile:
-        csv_file = csv.reader(csvfile, delimiter=';', quotechar='"')
-
-        for row in csv_file:
-            res.append(row)
-
+    res = _read_csv_rows('data/Recommendations_Art_13_2016.csv')
     results = []
 
     for row in res[1:]:
-        row_title = row[3].strip()
-
-        if row_title == 'General':
-            _title = 'General recommendations'
-        elif row_title == 'Exceptions':
-            _title = 'Recommendations on exceptions'
-        else:
-            _title = 'Descriptor recommendations'
+        _title = _recommendation_title(row[3].strip())
 
         _row = [_title] + row[:6]
         assess_row = COM_RECOMMENDATION_Art13_2016(*_row)
@@ -564,22 +644,11 @@ def get_recommendation_data_2016_art1314(*args):
         if country != _country:
             continue
 
-        if '/' in assess_row.Descriptors:
-            _desc = assess_row.Descriptors.strip().split('/')
-        elif '–' in assess_row.Descriptors:
-            _desc = [assess_row.Descriptors]
-        else:
-            _desc = assess_row.Descriptors.strip().split(', ')
+        _desc = _split_descriptors(assess_row.Descriptors)
 
         # this is too complicated
-        if isinstance(descriptor_alt, (list, tuple)):
-            if (not set(descriptor_alt).intersection(set(_desc)) and descriptor not in _desc):
-                if 'General' not in _desc and 'Exceptions' not in _desc:
-                    continue
-        else:
-            if descriptor not in _desc:
-                if 'General' not in _desc and 'Exceptions' not in _desc:
-                    continue
+        if not _recommendation_matches(descriptor, descriptor_alt, _desc):
+            continue
 
         results.append(assess_row)
 
@@ -595,16 +664,8 @@ def get_assessment_data_2016_art1314_overall(*args):
     descriptor = _get_csv_descriptor(descriptor)
     region = _get_csv_region(region)
 
-    res = []
-    csv_f = resource_filename('wise.msfd',
-                              'data/National_assessments_Art_13_2016_overall.csv')
-
-    with open(csv_f, 'rt') as csvfile:
-        csv_file = csv.reader(csvfile, delimiter=';', quotechar='"')
-
-        for row in csv_file:
-            res.append(row)
-
+    res = _read_csv_rows(
+        'data/National_assessments_Art_13_2016_overall.csv')
     results = []
 
     for row in res[1:]:
@@ -618,24 +679,15 @@ def get_assessment_data_2016_art1314_overall(*args):
         if region != _region:
             continue
 
-        if '/' in assess_row.Descriptors:
-            _desc = assess_row.Descriptors.strip().split('/')
-        elif '–' in assess_row.Descriptors:
-            _desc = [assess_row.Descriptors]
-        else:
-            _desc = assess_row.Descriptors.strip().split(', ')
+        _desc = _split_descriptors(assess_row.Descriptors)
 
-        if isinstance(descriptor, (list, tuple)):
-            if not set(descriptor).intersection(set(_desc)):
-                continue
-        else:
-            if descriptor not in _desc:
-                if 'General' not in _desc:
-                    continue
+        if not _assessment_matches(descriptor, _desc):
+            continue
 
         results.append(assess_row)
 
     return results
+
 
 
 @db.use_db_session('2018')
@@ -1148,7 +1200,7 @@ class AssessmentDataMixin(object):
     def get_conclusion(self, score_value):
         try:
             concl = list(reversed(CONCLUSIONS))[score_value]
-        except:
+        except Exception:
             concl = CONCLUSIONS[0]
 
         return concl
@@ -1156,7 +1208,7 @@ class AssessmentDataMixin(object):
     def get_conclusion_2022(self, score_value):
         try:
             concl = list(reversed(CONCLUSIONS_2022))[score_value]
-        except:
+        except Exception:
             concl = CONCLUSIONS_2022[0]
 
         return concl
@@ -1190,7 +1242,40 @@ class AssessmentDataMixin(object):
             }
         """
 
-        article_folder = None
+        article_folder = self._find_rdas_article(
+            region_code, descriptor, article)
+        assess_data = self._get_assessment_data(article_folder)
+
+        res = {
+            'score': 0,
+            'max_score': 100,
+            'color': 0,
+            'conclusion': (0, 'Not reported')
+        }
+
+        for k, score in assess_data.items():
+            if '_Score' not in k or not score:
+                continue
+
+            self._add_coherence_score(score, res)
+
+        score_percent = int(round(res['max_score'] and (res['score'] * 100)
+                                  / res['max_score'] or 0))
+
+        # score_percent = res['score']
+        score_val = get_range_index(score_percent)
+
+        res['color'] = self.get_color_for_score(score_val)
+        res['conclusion'] = (score_val, self.get_conclusion(score_val))
+
+        if res['max_score'] == 0:
+            res['conclusion'] = ('-', NOT_RELEVANT)
+            res['color'] = 0
+
+        return res
+
+    def _find_rdas_article(self, region_code, descriptor, article):
+        """Return the regional descriptor assessment of an article"""
 
         for obj in self.rdas:
             descr = obj.aq_parent.id.upper()
@@ -1208,50 +1293,22 @@ class AssessmentDataMixin(object):
             if art != article:
                 continue
 
-            article_folder = obj
+            return obj
 
-            break
+        return None
 
-        assess_data = self._get_assessment_data(article_folder)
+    def _add_coherence_score(self, score, res):
+        """Add a question score to a coherence assessment result"""
 
-        res = {
-            'score': 0,
-            'max_score': 100,
-            'color': 0,
-            'conclusion': (0, 'Not reported')
-        }
+        is_not_relevant = getattr(score, 'is_not_relevant', False)
+        weighted_score = getattr(score, 'final_score', 0)
+        max_weighted_score = getattr(score, 'weight', 0)
 
-        for k, score in assess_data.items():
-            if '_Score' not in k:
-                continue
+        if is_not_relevant:
+            res['max_score'] -= max_weighted_score
+            return
 
-            if not score:
-                continue
-
-            is_not_relevant = getattr(score, 'is_not_relevant', False)
-            weighted_score = getattr(score, 'final_score', 0)
-            max_weighted_score = getattr(score, 'weight', 0)
-
-            if is_not_relevant:
-                res['max_score'] -= max_weighted_score
-                continue
-
-            res['score'] += weighted_score
-
-        score_percent = int(round(res['max_score'] and (res['score'] * 100)
-                                  / res['max_score'] or 0))
-
-        # score_percent = res['score']
-        score_val = get_range_index(score_percent)
-
-        res['color'] = self.get_color_for_score(score_val)
-        res['conclusion'] = (score_val, self.get_conclusion(score_val))
-
-        if res['max_score'] == 0:
-            res['conclusion'] = ('-', 'Not relevant')
-            res['color'] = 0
-
-        return res
+        res['score'] += weighted_score
 
     # @cache(lambda func, *args: '-'.join((func.__name__, args[1])),
     #         lifetime=1800)
@@ -1279,7 +1336,7 @@ class AssessmentDataMixin(object):
             article_folder = self.context.unrestrictedTraverse(
                 'marine/assessment-module/national-descriptors-assessments'
                 '/{}/{}-completeness-2022'.format(ccode, artcode))
-        except:
+        except Exception:
             return res
 
         assess_data = self._get_assessment_data(article_folder)
@@ -1311,7 +1368,7 @@ class AssessmentDataMixin(object):
         res['conclusion'] = (score_val, self.get_conclusion_2022(score_val))
 
         if res['max_score'] == 0:
-            res['conclusion'] = ('-', 'Not relevant')
+            res['conclusion'] = ('-', NOT_RELEVANT)
             res['color'] = 0
 
         return res
@@ -1343,7 +1400,7 @@ class AssessmentDataMixin(object):
                 score_2012 = assessments_2012[ctry].score
                 conclusion_2012 = assessments_2012[ctry].overall_ass
 
-        except:
+        except Exception:
             logger.exception("Could not get assessment data for 2012")
             score_2012 = 0
             conclusion_2012 = 'Not found'
@@ -1405,6 +1462,23 @@ class AssessmentDataMixin(object):
             consistency and coherence score values
         """
         phases = list(phase_overall_scores.article_weights[article].keys())
+        phases_answered = self._accumulate_phase_scores(
+            phase_overall_scores, assess_data)
+
+        self._default_phase_max_scores(
+            phase_overall_scores, phases, phases_answered, article)
+
+        for phase in phases:
+            # set the conclusion and color based on the score for each phase
+            self._set_phase_conclusion(phase_overall_scores, phase, article)
+
+        return phase_overall_scores
+
+    def _accumulate_phase_scores(self, phase_overall_scores, assess_data):
+        """Accumulate the question scores into their phase.
+
+        Returns the set of phases that have answered questions.
+        """
         phases_answered = set()
 
         for k, score in assess_data.items():
@@ -1420,13 +1494,19 @@ class AssessmentDataMixin(object):
             weighted_score = getattr(score, 'final_score', 0)
             max_weighted_score = getattr(score, 'weight', 0)
 
-            if not is_not_relevant:
-                p_score = getattr(phase_overall_scores, q_klass)
-                p_score['score'] += weighted_score
-                p_score['max_score'] += max_weighted_score
+            if is_not_relevant:
+                continue
 
-        # set the max score to 100 for phases which do not have
-        # answered questions
+            p_score = getattr(phase_overall_scores, q_klass)
+            p_score['score'] += weighted_score
+            p_score['max_score'] += max_weighted_score
+
+        return phases_answered
+
+    def _default_phase_max_scores(self, phase_overall_scores, phases,
+                                  phases_answered, article):
+        """Set the max score to 100 for phases without answered questions"""
+
         for phase in phases:
             if phase == 'consistency' and article == 'Art9':
                 continue
@@ -1437,34 +1517,23 @@ class AssessmentDataMixin(object):
             phase_scores = getattr(phase_overall_scores, phase)
             phase_scores['max_score'] = 100
 
-        for phase in phases:
-            # set the conclusion and color based on the score for each phase
-            phase_scores = getattr(phase_overall_scores, phase)
-            score_val = phase_overall_scores.get_range_index_for_phase(
-                phase, article)
+    def _set_phase_conclusion(self, phase_overall_scores, phase, article):
+        """Set the conclusion and color based on the score for a phase"""
 
-            if (phase == 'consistency' and article == 'Art9'
-                    or phase_scores['max_score'] == 0):
-                phase_scores['conclusion'] = ('-', 'Not relevant')
-                phase_scores['color'] = 0
-                phase_scores['score'] = '/'
-            elif phase == 'consistency' and phase_scores['score'] == 0:
-                phase_scores['conclusion'] = (0, 'Not consistent')
-                phase_scores['color'] = 3
-            else:
-                if article in ('Art13', 'Art14', 'Art13Completeness',
-                               'Art13Completeness', 'Art1314CrossCutting'):
-                    phase_scores['conclusion'] = (score_val,
-                                                  self.get_conclusion_2022(score_val))
-                    phase_scores['color'] = self.get_color_for_score_2022(
-                        score_val)
+        phase_scores = getattr(phase_overall_scores, phase)
+        score_val = phase_overall_scores.get_range_index_for_phase(
+            phase, article)
 
-                else:
-                    phase_scores['conclusion'] = (score_val,
-                                                  self.get_conclusion(score_val))
-                    phase_scores['color'] = self.get_color_for_score(score_val)
-
-        return phase_overall_scores
+        if phase == 'consistency' and article == 'Art9':
+            _set_not_relevant_phase(phase_scores)
+        elif phase_scores['max_score'] == 0:
+            _set_not_relevant_phase(phase_scores)
+        elif phase == 'consistency' and phase_scores['score'] == 0:
+            phase_scores['conclusion'] = (0, 'Not consistent')
+            phase_scores['color'] = 3
+        else:
+            _set_scored_phase_conclusion(
+                self, phase_scores, score_val, article)
 
     def _get_article_data(self, region_code, country_name, descriptor,
                           assess_data, article):
@@ -1495,17 +1564,17 @@ class AssessmentDataMixin(object):
         adequacy_score_val, conclusion = \
             phase_overall_scores.adequacy['conclusion']
         # score = phase_overall_scores.get_score_for_phase('adequacy')
-        adequacy = ("{} ({})".format(conclusion, adequacy_score_val),
+        adequacy = (LITERAL.format(conclusion, adequacy_score_val),
                     phase_overall_scores.adequacy['color'])
 
         score_val, conclusion = phase_overall_scores.consistency['conclusion']
         # score = phase_overall_scores.get_score_for_phase('consistency')
-        consistency = ("{} ({})".format(conclusion, score_val),
+        consistency = (LITERAL.format(conclusion, score_val),
                        phase_overall_scores.consistency['color'])
 
         cscore_val, conclusion = phase_overall_scores.coherence['conclusion']
         # score = phase_overall_scores.get_score_for_phase('coherence')
-        coherence = ("{} ({})".format(conclusion, cscore_val),
+        coherence = (LITERAL.format(conclusion, cscore_val),
                      phase_overall_scores.coherence['color'])
 
         overallscore_val, score = phase_overall_scores.get_overall_score(
@@ -1513,7 +1582,7 @@ class AssessmentDataMixin(object):
         )
         conclusion = self.get_conclusion(overallscore_val)
         overall_score_2018 = (
-            "{} ({})".format(conclusion, overallscore_val),
+            LITERAL.format(conclusion, overallscore_val),
             self.get_color_for_score(overallscore_val)
         )
 
@@ -1530,7 +1599,7 @@ class AssessmentDataMixin(object):
         score_2012, conclusion_2012 = self.get_assessment_data_2012(
             region_code, country_name, descriptor, article
         )
-        overall_score_2012 = ("{} ({})".format(conclusion_2012, score_2012),
+        overall_score_2012 = (LITERAL.format(conclusion_2012, score_2012),
                               self.get_color_for_score(score_2012))
 
         __key_2018 = (region_code, descriptor, article, '2018')
@@ -1551,7 +1620,7 @@ class AssessmentDataMixin(object):
 
         if reg_assess_2012:
             __score = float(reg_assess_2012[0].overall_score)
-            coherence_2012 = ("{} ({})".format(reg_assess_2012[0].conclusion,
+            coherence_2012 = (LITERAL.format(reg_assess_2012[0].conclusion,
                                                int(__score)),
                               self.get_color_for_score(__score))
             if cscore_val == '-':

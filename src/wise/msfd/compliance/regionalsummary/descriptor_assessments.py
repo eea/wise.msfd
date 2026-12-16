@@ -13,6 +13,8 @@ from ..nationalsummary.descriptor_assessments import DescriptorLevelAssessments
 from ..regionaldescriptors.main import ARTICLE_WEIGHTS
 from .base import BaseRegSummaryView
 
+LITERAL = "{} ({})"
+
 logger = logging.getLogger('wise.msfd')
 
 
@@ -22,7 +24,7 @@ class RegDescriptorLevelAssessments(BaseRegSummaryView,
 
     template = ViewPageTemplateFile('pt/descriptor-level-assessments.pt')
 
-    def _get_article_data(self, region_code, descriptor,
+    def _get_article_data(self, region_code, country_name, descriptor,
                           assess_data, article):
         phase_overall_scores = OverallScores(ARTICLE_WEIGHTS, article)
 
@@ -33,7 +35,7 @@ class RegDescriptorLevelAssessments(BaseRegSummaryView,
 
         cscore_val, conclusion = phase_overall_scores.coherence['conclusion']
         # score = phase_overall_scores.get_score_for_phase('coherence')
-        coherence = ("{} ({})".format(conclusion, cscore_val),
+        coherence = (LITERAL.format(conclusion, cscore_val),
                      phase_overall_scores.coherence['color'])
 
         overallscore_val, score = phase_overall_scores.get_overall_score(
@@ -42,7 +44,7 @@ class RegDescriptorLevelAssessments(BaseRegSummaryView,
 
         conclusion = self.get_conclusion(overallscore_val)
         overall_score_2018 = (
-            "{} ({})".format(conclusion, overallscore_val),
+            LITERAL.format(conclusion, overallscore_val),
             self.get_color_for_score(overallscore_val)
         )
 
@@ -66,7 +68,7 @@ class RegDescriptorLevelAssessments(BaseRegSummaryView,
 
         if reg_assess_2012:
             __score = int(reg_assess_2012[0].overall_score)
-            coherence_2012 = ("{} ({})".format(reg_assess_2012[0].conclusion,
+            coherence_2012 = (LITERAL.format(reg_assess_2012[0].conclusion,
                                                __score),
                               self.get_color_for_score(__score))
             if cscore_val == '-':
@@ -142,7 +144,7 @@ class RegDescriptorLevelAssessments(BaseRegSummaryView,
 
                 assess_data = self._get_assessment_data(article_folder)
                 article_data = self._get_article_data(
-                    region_code.upper(), desc_id, assess_data, article
+                    region_code.upper(), None, desc_id, assess_data, article
                 )
                 articles.append((article, article_data))
 

@@ -11,17 +11,19 @@ from wise.msfd.utils import db_objects_to_dict
 from wise.msfd.search.base import ItemDisplayForm
 from wise.msfd.search.utils import register_form_art18, register_form_art1318
 
+ARTICLE_18_PROGRESS_ON_THE_IMPLEMENTATION_OF_POM = 'Article 18 - Progress on the implementation of PoM'
+
 
 class StartArticle18Form(EmbeddedForm):
     """ Start form for Article 18 (kept for backward compat)
     """
 
-    record_title = title = 'Article 18 - Progress on the implementation of PoM'
+    record_title = title = ARTICLE_18_PROGRESS_ON_THE_IMPLEMENTATION_OF_POM
     session_name = '2018'
 
     fields = Fields(interfaces.IStartArticle18)
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         klass = self.data.get('reporting_period')
         session_name = klass.session_name
         db.threadlocals.session_name = session_name
@@ -33,13 +35,13 @@ class Article18DataType2022Form(EmbeddedForm):
     """ Subform for Article 18 data type selection - 2022 reporting
     """
 
-    record_title = 'Article 18 - Progress on the implementation of PoM'
+    record_title = ARTICLE_18_PROGRESS_ON_THE_IMPLEMENTATION_OF_POM
     title = '2022 reporting exercise'
     session_name = '2018'
 
     fields = Fields(interfaces.IStartArticle18DataType)
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         klass = self.data.get('data_type')
 
         return klass(self, self.request)
@@ -348,7 +350,7 @@ class A18MeasureProgressForm(EmbeddedForm):
     fields = Fields(interfaces.ICountryCode)
     fields['member_states'].widgetFactory = CheckBoxFieldWidget
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         return A18DescriptorForm(self, self.request)
 
     @db.use_db_session('2018')
@@ -393,7 +395,7 @@ class A18CategoryForm(EmbeddedForm):
     fields = Fields(interfaces.ICountryCode)
     fields['member_states'].widgetFactory = CheckBoxFieldWidget
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         return A18DescriptorForm(self, self.request)
 
     @db.use_db_session('2018')
@@ -422,7 +424,7 @@ class A18DescriptorForm(EmbeddedForm):
     fields = Fields(interfaces.IGESComponentsA18)
     fields['ges_component'].widgetFactory = CheckBoxFieldWidget
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         klass = self.context.display_klass
 
         return klass(self, self.request)
@@ -431,7 +433,7 @@ class A18DescriptorForm(EmbeddedForm):
 @register_form_art1318
 class Article18_2022Form(EmbeddedForm):
     """Bridge: Article 18 - 2022"""
-    record_title = title = 'Article 18 - Progress on the implementation of PoM'
+    record_title = title = ARTICLE_18_PROGRESS_ON_THE_IMPLEMENTATION_OF_POM
     session_name = '2018'
 
     fields = Fields()
@@ -443,5 +445,5 @@ class Article18_2022Form(EmbeddedForm):
         if subform is not None:
             self.subform = subform
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         return Article18DataType2022Form(self, self.request)

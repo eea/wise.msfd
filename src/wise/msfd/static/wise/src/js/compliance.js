@@ -755,9 +755,7 @@
       var topScroll = $(".top-scroll", $tParent);
       var topScrollInner = topScroll.find(".top-scroll-inner");
       var tableScroll = $(".inner", $tParent);
-      var tableWidth = $(".table-report", $tParent).outerWidth(
-        (includeMargin = true),
-      );
+      var tableWidth = $(".table-report", $tParent).outerWidth(true);
       var tableHeaderWidth = $("th", $tParent).width();
       var tableAndHeaderWidth = tableWidth + tableHeaderWidth;
       var customScroll = $(".scroll-wrapper", $tParent);
@@ -816,11 +814,11 @@
 
       // Register click event for button to clear all pinned rows for the current table
       $ft.find("button.reset-pins").click(function () {
-        $ftw = $(this).closest(".fixed-table-wrapper");
+        var $ftw = $(this).closest(".fixed-table-wrapper");
         $ftw.removeClass("sticky-table");
         $ftw.find("tr").remove();
 
-        $innerTable = $ftw.siblings(".inner");
+        var $innerTable = $ftw.siblings(".inner");
         $innerTable.find("tr input").prop("checked", false);
       });
 
@@ -892,7 +890,7 @@
           var $otherReportSections =
             $parentReportSection.siblings(".report-section");
           $otherReportSections.each(function () {
-            $ftw = $(this).find(".fixed-table-wrapper");
+            var $ftw = $(this).find(".fixed-table-wrapper");
             $ftw.find("button.reset-pins").click();
           });
 
@@ -986,7 +984,7 @@
 
     $(".simplify-form button").on("click", function () {
       var onoff = $(this).attr("aria-pressed") == "true";
-      $p = $(this).parent().next();
+      var $p = $(this).parent().next();
       $(".table-report", $p).toggleTable(!onoff);
       // Laci disable
       $p.setupFixedTableRows();
@@ -1004,7 +1002,7 @@
 
     compareText = $headers[0].firstElementChild.innerText;
 
-    for (i = 1; i < $headers.length; i++) {
+    for (var i = 1; i < $headers.length; i++) {
       currentText = $headers[i].firstElementChild.innerText;
 
       if (compareText === currentText) {
@@ -1021,17 +1019,17 @@
   $.fn.setupStickyRows = function () {
     // make first th element(s) with 'sticky-col' class stick to the left of the
     // screen when scrolling horizontally
-    $stickyTable = $(".table-sticky-first-col");
+    var $stickyTable = $(".table-sticky-first-col");
     $stickyTable.find("tr").each(function () {
       $(this)
         .find("th.sticky-col")
         .each(function () {
-          $currentTh = $(this);
-          $prevTh = $(this).prev(".sticky-col");
+          var $currentTh = $(this);
+          var $prevTh = $(this).prev(".sticky-col");
 
           if ($prevTh.hasClass("sticky-col")) {
-            prevWidth = $prevTh.outerWidth();
-            prevLeft = parseInt($prevTh.css("left"));
+            var prevWidth = $prevTh.outerWidth();
+            var prevLeft = parseInt($prevTh.css("left"));
             $currentTh.css({ left: prevWidth + prevLeft });
           } else {
             $currentTh.css("left", -1);
@@ -1040,7 +1038,7 @@
     });
 
     // Pin all rows with 'sticky-row' class
-    $fixedTable = $(this).find(".fixed-table");
+    var $fixedTable = $(this).find(".fixed-table");
     var tableWrapper = $(this).find(".fixed-table-wrapper");
     tableWrapper.addClass("sticky-table");
 
@@ -1062,7 +1060,7 @@
             $(this).css("text-align", $(this).css("text-align"));
           });
 
-        clone = $(this).clone();
+        var clone = $(this).clone();
         clone.appendTo($fixedTable);
       });
 
@@ -1084,7 +1082,7 @@
           var theadHeight = $(this).parents("thead").outerHeight();
 
           // if this is false, we display the sticky bar on the top
-          isInViewport =
+          var isInViewport =
             // $(this).isInViewport() ||
             // elementTop > viewportBottom
             elementTop > viewportTop || otBottom < viewportTop + theadHeight;

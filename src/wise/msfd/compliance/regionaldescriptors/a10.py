@@ -17,6 +17,10 @@ from .base import BaseRegComplianceView, BaseRegDescRow
 from .utils import (compoundrow, compoundrow2012, newline_separated_itemlist,
                     simple_itemlist)
 
+NUMBER_USED = 'Number used'
+NO_PER_CATEGORY = 'No. per category'
+FMT_0_1_2_0_1F = u"{0} ({1} - {2:0.1f}%)"
+
 
 class RegDescA102018Row(BaseRegDescRow):
     year = '2018'
@@ -151,7 +155,7 @@ class RegDescA102018Row(BaseRegDescRow):
                 v = reports[k]
                 percentage = total and (v / float(total)) * 100 or 0
 
-                value.append(u"{0} ({1} - {2:0.1f}%)".format(
+                value.append(FMT_0_1_2_0_1F.format(
                     k, v, percentage
                 ))
 
@@ -196,7 +200,7 @@ class RegDescA102018Row(BaseRegDescRow):
 
             for k, v in tar_status_counter.items():
                 percentage = total and (v / float(total)) * 100 or 0
-                value.append(u"{0} ({1} - {2:0.1f}%)".format(k, v, percentage))
+                value.append(FMT_0_1_2_0_1F.format(k, v, percentage))
 
             values.append(simple_itemlist(value))
 
@@ -229,7 +233,7 @@ class RegDescA102018Row(BaseRegDescRow):
             for period in set(data):
                 found = len([x for x in data if x == period])
                 percentage = total and (found / float(total)) * 100 or 0
-                value.append(u"{0} ({1} - {2:0.1f}%)".format(
+                value.append(FMT_0_1_2_0_1F.format(
                     period, found, percentage
                 ))
 
@@ -266,7 +270,7 @@ class RegDescA102018Row(BaseRegDescRow):
                 found = len([x for x in data if x == timescale])
                 percentage = total and (found / float(total)) * 100 or 0
 
-                value.append(u"{0} ({1} - {2:0.1f}%)".format(
+                value.append(FMT_0_1_2_0_1F.format(
                     ts_formatted, found, percentage
                 ))
 
@@ -302,7 +306,7 @@ class RegDescA102018Row(BaseRegDescRow):
                 upd_formatted = "{}-{}".format(updatedate[0:4], updatedate[4:])
                 found = len([x for x in data if x == updatedate])
                 percentage = total and (found / float(total)) * 100 or 0
-                value.append(u"{0} ({1} - {2:0.1f}%)".format(
+                value.append(FMT_0_1_2_0_1F.format(
                     upd_formatted, found, percentage
                 ))
 
@@ -343,7 +347,7 @@ class RegDescA102018Row(BaseRegDescRow):
             for updatetype in updatetypes:
                 found = len([x for x in data if x == updatetype])
                 percentage = total and (found / float(total)) * 100 or 0
-                value.append(u"{0} ({1} - {2:0.1f}%)".format(
+                value.append(FMT_0_1_2_0_1F.format(
                     updatetype, found, percentage
                 ))
 
@@ -462,7 +466,7 @@ class RegDescA102012(BaseRegComplianceView):
 
     def get_marine_unit_id_nrs(self):
         rows = [
-            ('Number used',
+            (NUMBER_USED,
              [len(self.all_countries.get(c, [])) for c in self.countries])
         ]
 
@@ -540,7 +544,7 @@ class RegDescA102012(BaseRegComplianceView):
 
             values.append(value)
 
-        rows.append(('Number used', values))
+        rows.append((NUMBER_USED, values))
 
         return rows
 
@@ -564,7 +568,7 @@ class RegDescA102012(BaseRegComplianceView):
 
             values.append(value)
 
-        rows.append(('Number used', values))
+        rows.append((NUMBER_USED, values))
 
         return rows
 
@@ -641,19 +645,19 @@ class RegDescA102012(BaseRegComplianceView):
 
     def get_reference_point_row(self):
         col_name = 'ReferencePointType'
-        sub_label = 'No. per category'
+        sub_label = NO_PER_CATEGORY
 
         return self._get_percentage_per_category_row(col_name, sub_label)
 
     def get_baseline_row(self):
         col_name = 'Baseline'
-        sub_label = 'No. per category'
+        sub_label = NO_PER_CATEGORY
 
         return self._get_percentage_per_category_row(col_name, sub_label)
 
     def get_target_indic_type_row(self):
         col_name = 'TypeTargetIndicator'
-        sub_label = 'No. per category'
+        sub_label = NO_PER_CATEGORY
 
         return self._get_percentage_per_category_row(col_name, sub_label)
 
@@ -665,13 +669,13 @@ class RegDescA102012(BaseRegComplianceView):
 
     def get_interim_or_gestarget_row(self):
         col_name = 'InterimGESTarget'
-        sub_label = 'No. per category'
+        sub_label = NO_PER_CATEGORY
 
         return self._get_percentage_per_category_row(col_name, sub_label)
 
     def get_compatibility_row(self):
         col_name = 'CompatibilityExistingTargets'
-        sub_label = 'No. per category'
+        sub_label = NO_PER_CATEGORY
 
         return self._get_percentage_per_category_row(col_name, sub_label)
 

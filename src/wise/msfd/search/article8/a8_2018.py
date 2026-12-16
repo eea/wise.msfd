@@ -17,6 +17,8 @@ from wise.msfd.utils import (all_values_from_field, db_objects_to_dict,
 from wise.msfd.search.base import ItemDisplayForm
 from wise.msfd.search.utils import register_form_a8_2018, register_form_art8
 
+LITERAL = "'###'"
+
 #########################
 #     Article 8.1ab     #
 #########################
@@ -102,9 +104,9 @@ class A2018Art81abDisplay(ItemDisplayForm):
                 overall_status_mc.IntegrationRuleDescriptionParameter,
                 overall_status_mc.IntegrationRuleDescriptionReferenceParameter,
                 func.string_agg(cast(mc_overall_pressure.PressureCode, sqltypes.Unicode),
-                                literal_column("'###'")).label("PressureCode"),
+                                literal_column(LITERAL)).label("PressureCode"),
                 func.string_agg(cast(mc_overall_target.TargetCode, sqltypes.Unicode),
-                                literal_column("'###'")).label("TargetCode"),
+                                literal_column(LITERAL)).label("TargetCode"),
                 mc_elem_status.Element,
                 mc_elem_status.Element2,
                 mc_elem_status.ElementSource,
@@ -136,7 +138,7 @@ class A2018Art81abDisplay(ItemDisplayForm):
                 mc_crit_value.ParameterAchieved,
                 mc_crit_value.DescriptionParameter,
                 func.string_agg(cast(mc_crit_val_ind.IndicatorCode, sqltypes.Unicode),
-                                literal_column("'###'")).label("IndicatorCode")
+                                literal_column(LITERAL)).label("IndicatorCode")
             )
                 .outerjoin(overall_status_mc, mapper_class.Id == overall_status_mc.IdMarineUnit)
                 .outerjoin(mc_overall_pressure, mc_overall_pressure.IdOverallStatus == overall_status_mc.Id)
@@ -320,79 +322,84 @@ class A2018Art81abDisplay(ItemDisplayForm):
         for row in element_status:
             _es = OrderedDict()
             _es.update(row)
-
-            id_elem_status = row['Id']
-            s = sql2018.ART8GESCriteriaStatu
-
-            criteria_status_orig = db.get_all_columns_from_mapper(
-                s,
-                'Id',
-                or_(s.IdOverallStatus == id_overall,
-                    s.IdElementStatus == id_elem_status)
-            )
-
-            criteria_statuses = db_objects_to_dict(criteria_status_orig,
-                                                   excluded_columns)
-            _es['_criteria_statuses'] = []
-
-            if not criteria_statuses:
-                final_rows.append(_es.copy())
-                continue
-
-            for criteria_status in criteria_statuses:
-                _cs = OrderedDict()
-                _cs.update(criteria_status)
-                _es['_criteria_statuses'].append(_cs)
-                id_criteria_status = criteria_status['Id']
-
-                s = sql2018.ART8GESCriteriaValue
-                criteria_value_orig = db.get_all_columns_from_mapper(
-                    s,
-                    'Id',
-                    s.IdCriteriaStatus == id_criteria_status
-                )
-                criteria_values = db_objects_to_dict(criteria_value_orig,
-                                                     excluded_columns)
-
-                _cs['_criteria_values'] = []
-                if not criteria_values:
-                    # final_rows.append(_row.copy())
-                    continue
-
-                for criteria_value in criteria_values:
-                    _cv = OrderedDict()
-                    _cv.update(criteria_value)
-                    _cs['_criteria_values'].append(_cv)
-                    id_criteria_value = criteria_value['Id']
-
-                    s = sql2018.ART8GESCriteriaValuesIndicator
-                    criteria_value_ind = db.get_unique_from_mapper(
-                        s,
-                        'IndicatorCode',
-                        s.IdCriteriaValues == id_criteria_value
-                    )
-
-                    if not criteria_value_ind:
-                        _cv.update(
-                            {'Related Indicator(s)': ''}
-                        )
-                        continue
-
-                    values = [
-                        ItemLabel(v, self.print_value(v))
-                        for v in criteria_value_ind
-                    ]
-
-                    _cv.update(
-                        {'Related Indicator(s)': ItemList(values)}
-                    )
-
+            _es['_criteria_statuses'] = self._criteria_statuses(
+                id_overall, row['Id'], excluded_columns)
             final_rows.append(_es.copy())
 
         _sorted_rows = sorted(final_rows, key=lambda d: d['Element'])
         # extra_final = _sorted_rows and change_orientation(_sorted_rows) or []
 
         return _sorted_rows
+
+    def _criteria_statuses(self, id_overall, id_elem_status,
+                           excluded_columns):
+        """Return the criteria statuses of an element status row"""
+        s = sql2018.ART8GESCriteriaStatu
+
+        criteria_status_orig = db.get_all_columns_from_mapper(
+            s,
+            'Id',
+            or_(s.IdOverallStatus == id_overall,
+                s.IdElementStatus == id_elem_status)
+        )
+        criteria_statuses = db_objects_to_dict(criteria_status_orig,
+                                               excluded_columns)
+        res = []
+
+        for criteria_status in criteria_statuses:
+            _cs = OrderedDict()
+            _cs.update(criteria_status)
+            _cs['_criteria_values'] = self._criteria_values(
+                criteria_status['Id'], excluded_columns)
+            res.append(_cs)
+
+        return res
+
+    def _criteria_values(self, id_criteria_status, excluded_columns):
+        """Return the criteria values of a criteria status row"""
+        s = sql2018.ART8GESCriteriaValue
+
+        criteria_value_orig = db.get_all_columns_from_mapper(
+            s,
+            'Id',
+            s.IdCriteriaStatus == id_criteria_status
+        )
+        criteria_values = db_objects_to_dict(criteria_value_orig,
+                                             excluded_columns)
+        res = []
+
+        for criteria_value in criteria_values:
+            _cv = OrderedDict()
+            _cv.update(criteria_value)
+            self._add_related_indicators(_cv)
+            res.append(_cv)
+
+        return res
+
+    def _add_related_indicators(self, _cv):
+        """Add the 'Related Indicator(s)' entry to a criteria value row"""
+        s = sql2018.ART8GESCriteriaValuesIndicator
+
+        criteria_value_ind = db.get_unique_from_mapper(
+            s,
+            'IndicatorCode',
+            s.IdCriteriaValues == _cv['Id']
+        )
+
+        if not criteria_value_ind:
+            _cv.update(
+                {'Related Indicator(s)': ''}
+            )
+            return
+
+        values = [
+            ItemLabel(v, self.print_value(v))
+            for v in criteria_value_ind
+        ]
+
+        _cv.update(
+            {'Related Indicator(s)': ItemList(values)}
+        )
 
     def extras(self):
         html = self.extra_data_template(extra_data=self.get_extra_data())
@@ -417,7 +424,7 @@ class A2018Article81ab(EmbeddedForm):
     fields = Fields(interfaces.ICountryCode)
     fields['member_states'].widgetFactory = CheckBoxFieldWidget
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         return A2018Art81abGesComponents(self, self.request)
 
     def default_marine_unit_id(self):
@@ -429,7 +436,7 @@ class A2018Art81abFeatures(EmbeddedForm):
     fields = Fields(interfaces.IFeatures)
     fields['feature'].widgetFactory = CheckBoxFieldWidget
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         return A2018Art81abMarineUnitID(self, self.request)
 
 
@@ -437,14 +444,14 @@ class A2018Art81abGesComponents(EmbeddedForm):
     fields = Fields(interfaces.IGESComponents)
     fields['ges_component'].widgetFactory = CheckBoxFieldWidget
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         return A2018Art81abFeatures(self, self.request)
 
 
 class A2018Art81abMarineUnitID(MarineUnitIDSelectForm):
     mapper_class = MSFD4GeographicalAreaID
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         return A2018Art81abDisplay(self, self.request)
 
     def default_marine_unit_id(self):
@@ -785,14 +792,14 @@ class A2018Features81cForm(EmbeddedForm):
     fields = Fields(interfaces.IFeatures81c)
     fields['feature'].widgetFactory = CheckBoxFieldWidget
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         return A2018Art81cMarineUnitId(self, self.request)
 
 
 class A2018Art81cMarineUnitId(MarineUnitIDSelectForm):
     mapper_class = MSFD4GeographicalAreaID
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         return A2018Art81cDisplay(self, self.request)
 
     def default_marine_unit_id(self):
@@ -846,7 +853,7 @@ class A2018Article81c(EmbeddedForm):
     fields = Fields(interfaces.ICountryCode)
     fields['member_states'].widgetFactory = CheckBoxFieldWidget
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         return A2018Features81cForm(self, self.request)
 
     def default_marine_unit_id(self):
@@ -863,7 +870,7 @@ class StartArticle82018Form(EmbeddedForm):
     session_name = '2018'
     permission = 'zope2.View'  # 'wise.ViewReports'
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         article = self.data['article']
 
         if article:

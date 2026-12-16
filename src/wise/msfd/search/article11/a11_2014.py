@@ -73,7 +73,7 @@ class Article11MonitoringProgrammeType(EmbeddedForm):
     fields = Fields(interfaces.IArticle11MonitoringProgrammeType)
     fields['monitoring_programme_types'].widgetFactory = CheckBoxFieldWidget
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         klass = self.context.context.mru_class
 
         return klass(self, self.request)
@@ -95,7 +95,7 @@ class A11MProgMemberStateForm(EmbeddedForm):
     fields = Fields(interfaces.IMemberStates)
     fields['member_states'].widgetFactory = CheckBoxFieldWidget
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         return Article11MonitoringProgrammeType(self, self.request)
 
         klass = self.context.mru_class
@@ -143,7 +143,7 @@ class A11MSubMemberStateForm(EmbeddedForm):
     fields = Fields(interfaces.IMemberStates)
     fields['member_states'].widgetFactory = CheckBoxFieldWidget
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         return Article11MonitoringProgrammeType(self, self.request)
 
         klass = self.context.mru_class
@@ -219,7 +219,7 @@ class A11MProgMarineUnitIdForm(MarineUnitIDSelectForm):
     def get_available_marine_unit_ids(self):
         return self.context.get_available_marine_unit_ids()
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         return A11MonProgDisplay(self, self.request)
 
 
@@ -228,7 +228,7 @@ class A11MSubMarineUnitIdForm(MarineUnitIDSelectForm):
     def get_available_marine_unit_ids(self):
         return self.context.get_available_marine_unit_ids()
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         return A11MonSubDisplay(self, self.request)
 
 
@@ -483,7 +483,7 @@ class A11MonitoringProgrammeForm(EmbeddedForm):
     fields = Fields(interfaces.IRegionSubregions)
     fields['region_subregions'].widgetFactory = CheckBoxFieldWidget
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         return A11MProgMemberStateForm(self, self.request)
 
     def get_monitoring_programme_ids(self):
@@ -872,7 +872,7 @@ class A11MonitorSubprogrammeForm(EmbeddedForm):
 
         return res
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         return A11MSubMemberStateForm(self, self.request)
 
 

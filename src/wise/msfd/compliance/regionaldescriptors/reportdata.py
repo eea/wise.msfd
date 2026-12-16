@@ -210,7 +210,7 @@ class RegReportData2014(ReportData2014, BaseRegComplianceView):
 
         return data
 
-    def get_report_filename(self):
+    def get_report_filename(self, art=None):
         res = []
 
         for ccode, cname in self.available_countries:
@@ -449,6 +449,53 @@ class RegReportData2018(BaseRegComplianceView):
 
         return result
 
+    def _xls_cell_text(self, value):
+        """Return the text of a value, decoded as utf-8 when needed"""
+
+        try:
+            return six.text_type(value)
+        except Exception:
+            return six.text_type(value.decode('utf-8'))
+
+    def _xls_list_value(self, value):
+        """Return the printable text of an ItemList value"""
+
+        rows = value.rows
+
+        # it is 'Member state report' field
+        if rows and isinstance(rows[0], ItemLabel):
+            rows = [
+                "{}: {}".format(
+                    r.name, href_regex.search(r.title).group())
+                for r in rows
+            ]
+
+        return "\n".join(rows)
+
+    def _xls_value(self, value, translation=False):
+        """Return the printable text of a report data cell"""
+
+        if isinstance(value, ItemList):
+            value = self._xls_list_value(value)
+
+        # if 'value' is a list/tuple meaning it contains both the
+        # original and the translated value, we need the translated value
+        if isinstance(value, (list, tuple)):
+            value = value[1 if translation else 0].replace('<br />', '\n')
+
+        return self._xls_cell_text(value) or ''
+
+    def _write_xls_row(self, worksheet, row_index, title, sub_title, values,
+                       translation=False):
+        """Write one report data row to a worksheet"""
+
+        worksheet.write(row_index, 0, title)
+        worksheet.write(row_index, 1, six.text_type(sub_title or ''))
+
+        for j, value in enumerate(values):
+            worksheet.write(
+                row_index, j + 2, self._xls_value(value, translation))
+
     def data_to_xls(self, data):
         # Create a workbook and add a worksheet.
         out = BytesIO()
@@ -472,58 +519,14 @@ class RegReportData2018(BaseRegComplianceView):
                 else:
                     sub_title, values = row
 
-                worksheet.write(row_index, 0, title)
-                worksheet.write(row_index, 1, six.text_type(sub_title or ''))
-
-                for j, value in enumerate(values):
-                    if isinstance(value, ItemList):
-                        rows = value.rows
-
-                        # it is 'Member state report' field
-                        if rows and isinstance(rows[0], ItemLabel):
-                            rows = [
-                                "{}: {}".format(
-                                    r.name, href_regex.search(r.title).group())
-                                for r in rows
-                            ]
-
-                        value = "\n".join(rows)
-
-                    # if 'value' is a list/tuple meaning it contains both the
-                    # original and the translated value, we need
-                    # the translated value
-                    if isinstance(value, (list, tuple)):
-                        value = value[0].replace('<br />', '\n')
-
-                    try:
-                        unicode_value = six.text_type(value)
-                    except:
-                        unicode_value = six.text_type(value.decode('utf-8'))
-
-                    worksheet.write(row_index, j + 2, unicode_value or '')
-
+                self._write_xls_row(
+                    worksheet, row_index, title, sub_title, values)
                 row_index += 1
 
                 if field_name in self.TRANSLATABLES:
-                    worksheet.write(row_index, 0, title + ' [Translation]')
-                    worksheet.write(
-                        row_index, 1, six.text_type(sub_title or ''))
-
-                    for j, value in enumerate(values):
-                        # if 'value' is a list/tuple meaning it contains both
-                        # the # original and the translated value, we need
-                        # the translated value
-                        if isinstance(value, (list, tuple)):
-                            value = value[1].replace('<br />', '\n')
-
-                        try:
-                            unicode_value = six.text_type(value)
-                        except:
-                            unicode_value = six.text_type(
-                                value.decode('utf-8'))
-
-                        worksheet.write(row_index, j + 2, unicode_value or '')
-
+                    self._write_xls_row(
+                        worksheet, row_index, title + ' [Translation]',
+                        sub_title, values, translation=True)
                     row_index += 1
 
         workbook.close()
@@ -549,26 +552,33 @@ class RegReportData2018(BaseRegComplianceView):
 
         return xlsio.read()
 
+    def _translate_values(self, values, seen):
+        """Retrieve translations for the not yet seen values of a row"""
+
+        for indx, value in enumerate(values):
+            if not value:
+                continue
+
+            if value in seen:
+                continue
+
+            country_code = self.available_countries[indx][0]
+            retrieve_translation(country_code, value)
+            seen.add(value)
+
     def auto_translate(self):
         data = self.get_report_data()
         translatables = self.TRANSLATABLES
         seen = set()
 
         for compoundrow in data:
-            rows = compoundrow.rows
-
-            for row in rows:
+            for row in compoundrow.rows:
                 sub_title, values = row
 
-                if compoundrow.field.name in translatables:
-                    for indx, value in enumerate(values):
-                        if not value:
-                            continue
+                if compoundrow.field.name not in translatables:
+                    continue
 
-                        if value not in seen:
-                            country_code = self.available_countries[indx][0]
-                            retrieve_translation(country_code, value)
-                            seen.add(value)
+                self._translate_values(values, seen)
 
         messages = IStatusMessage(self.request)
         messages.add(u"Auto-translation initiated, please refresh "

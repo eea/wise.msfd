@@ -258,7 +258,7 @@ class A2024ArticleIndicators(EmbeddedForm):
     fields = Fields(interfaces.ICountryCode2024A19Ind)
     fields['member_states'].widgetFactory = CheckBoxFieldWidget
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         return A2024IndicatorsGesComponent(self, self.request)
 
 
@@ -266,7 +266,7 @@ class A2024IndicatorsGesComponent(EmbeddedForm):
     fields = Fields(interfaces.IGESComponent2024A19Ind)
     fields['ges_component'].widgetFactory = CheckBoxFieldWidget
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         return A2024IndicatorsFeature(self, self.request)
 
 
@@ -274,5 +274,5 @@ class A2024IndicatorsFeature(EmbeddedForm):
     fields = Fields(interfaces.IFeature2024A19Ind)
     fields['feature'].widgetFactory = CheckBoxFieldWidget
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         return A2024IndicatorsDisplay(self, self.request)

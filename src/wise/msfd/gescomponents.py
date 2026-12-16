@@ -18,6 +18,9 @@ from wise.msfd.utils import (ItemLabel, _parse_files_in_location,
                              get_element_by_id, natural_sort_key)
 import six
 
+D6_D1 = 'D6/D1'
+D4_D1 = 'D4/D1'
+
 logger = logging.getLogger('wise.msfd')
 
 # GES criterias have been used in 2010/2012 reports and then revamped for 2018
@@ -97,7 +100,12 @@ class CriteriaAssessmentDefinition:
             el = get_element_by_id(root, eid)
             self.elements.append(ElementDefinition(el, root))
 
-        msid = node.xpath('uses-methodological-standard/@href')[0]
+        msids = node.xpath('uses-methodological-standard/@href')
+        if not msids:
+            raise ValueError(
+                'No uses-methodological-standard found for element: {}'.format(
+                    node.xpath('@id')))
+        msid = msids[0]
         mel = get_element_by_id(root, msid)
         self.methodological_standard = MetodologicalStandardDefinition(
             mel, root
@@ -180,10 +188,11 @@ class Descriptor(ItemLabel):
         if title.startswith('D1.'):
             # if D1.1, return "D1-B"
             bits = self.title.split(' ')
-            b2 = bits[1].strip()
-            major = b2[0].strip()
-            # title = u"D1&#8209;" + major[0].upper()     # non-breaking hyphen
-            title = u"D1-" + major.upper()  # non-breaking hyphen
+            if len(bits) > 1 and bits[1].strip():
+                major = bits[1].strip()[0].strip()
+                # title = u"D1&#8209;" + major[0].upper()
+                # non-breaking hyphen
+                title = u"D1-" + major.upper()  # non-breaking hyphen
 
         return {
             'title': title,
@@ -196,10 +205,10 @@ class Descriptor(ItemLabel):
         res.add(self.id)
 
         if self.id == 'D6':
-            res.add('D6/D1')
+            res.add(D6_D1)
 
         if self.id == 'D4':
-            res.add('D4/D1')
+            res.add(D4_D1)
 
         # TODO why it is commented
         # if self.id.startswith('D1.'):
@@ -268,7 +277,8 @@ class Criterion(ItemLabel):
         self.alternatives = []  # Criterion2012 objects
 
         self._id = id
-        self.id = self.name = self._id or self.alternatives[0][0]
+        alt_id = self.alternatives[0][0] if self.alternatives else None
+        self.id = self.name = self._id or alt_id
         self._title = title
         self.descriptor = descriptor
 
@@ -317,8 +327,7 @@ class Criterion(ItemLabel):
 
             return alter[0][1]      # u"{} {}".format(id, title)
 
-        alter_ids = len(alter) == 0 and alter[0][0] \
-            or u', '.join(sorted(set([a[0] for a in alter])))
+        alter_ids = u', '.join(sorted(set([a[0] for a in alter])))
 
         # if self._main_id and self._main_id != self.id:
         #     return u"{} ({})".format(
@@ -359,8 +368,9 @@ class Criterion(ItemLabel):
                 [d.lower() for d in self._primary_for_descriptors]
 
 
-def parse_ges_extended_format():
-    """parse_ges_extended_format"""
+def _read_ges_terms_rows():
+    """Read the ges terms csv file, skipping the header"""
+
     csv_f = resource_filename('wise.msfd',
                               'data/ges_terms.csv')
 
@@ -368,28 +378,52 @@ def parse_ges_extended_format():
         csv_file = csv.reader(csvfile, delimiter='\t')
         rows = list(csv_file)
 
-    rows = rows[1:]     # skip header
+    return rows[1:]     # skip header
 
+
+def _ges_terms_bits(row):
+    """Return the (descriptor, criterion, alternative) cells of a row"""
+
+    bits = [b.strip() for b in row]
+
+    if len(bits) == 1:      # allow for editing with vim
+        bits.extend(['', ''])
+
+    if len(bits) == 2:
+        bits.append('')
+
+    return bits
+
+
+def _add_criterion(descriptors, criterions, descriptor, b1, b2):
+    """Register a criterion on its descriptor and return it"""
+
+    if b1 in criterions:
+        criterion = criterions[b1]
+    else:
+        criterion = Criterion(id=b1, title=b2, descriptor=descriptor.id)
+
+        criterions[criterion.id] = criterion
+
+    descriptors[descriptor.id].criterions.add(criterion)
+
+    return criterion
+
+
+def parse_ges_extended_format():
+    """parse_ges_extended_format"""
     descriptors = {}
     criterions = {}
     descriptor = None
 
-    for row in rows:
+    for row in _read_ges_terms_rows():
         if not row:
             continue
 
         if not row[0].strip():
             continue
 
-        bits = [b.strip() for b in row]
-
-        if len(bits) == 1:      # allow for editing with vim
-            bits.extend(['', ''])
-
-        if len(bits) == 2:
-            bits.append('')
-
-        b1, b2, b3 = bits
+        b1, b2, b3 = _ges_terms_bits(row)
 
         if b1.startswith('D') and ('C' not in b1):
             # it's a descriptor label
@@ -398,14 +432,7 @@ def parse_ges_extended_format():
 
             continue
 
-        if b1 in criterions:
-            criterion = criterions[b1]
-            descriptors[descriptor.id].criterions.add(criterion)
-        else:
-            criterion = Criterion(id=b1, title=b2, descriptor=descriptor.id)
-
-            criterions[criterion.id] = criterion
-            descriptors[descriptor.id].criterions.add(criterion)
+        criterion = _add_criterion(descriptors, criterions, descriptor, b1, b2)
 
         if b3 and (not criterion.has_alternative(b3)):
             crit = Criterion2012(*b3.split(' ', 1))
@@ -439,10 +466,10 @@ def get_descriptor(descriptor=None):
     :param descriptor: descriptor id, ex D5
     """
 
-    if descriptor == 'D6/D1':
+    if descriptor == D6_D1:
         descriptor = 'D6'
 
-    if descriptor == 'D4/D1':
+    if descriptor == D4_D1:
         descriptor = 'D4'
 
     return GES_DESCRIPTORS[descriptor]
@@ -468,9 +495,9 @@ def get_criterion(ges_id):
 
 def get_ges_component(ges_id):
     """get_ges_component"""
-    if ges_id.upper() == 'D6/D1':
+    if ges_id.upper() == D6_D1:
         ges_id = 'D6'
-    elif ges_id.upper() == 'D4/D1':
+    elif ges_id.upper() == D4_D1:
         ges_id = 'D4'
 
     if is_descriptor(ges_id):
@@ -864,8 +891,8 @@ def parse_features():
             continue
 
         descs = set([f['descriptor']
-                     .replace('D6/D1', 'D6')
-                     .replace('D4/D1', 'D4')
+                     .replace(D6_D1, 'D6')
+                     .replace(D4_D1, 'D4')
 
                      for f in FEATURES
 

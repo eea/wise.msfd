@@ -20,7 +20,7 @@ class A2018IndicatorsGesComponent(EmbeddedForm):
     fields = Fields(interfaces.IIndicatorsGesComponent)
     fields['ges_component'].widgetFactory = CheckBoxFieldWidget
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         return A2018IndicatorsFeature(self, self.request)
 
 
@@ -28,7 +28,7 @@ class A2018IndicatorsFeature(EmbeddedForm):
     fields = Fields(interfaces.IIndicatorsFeature)
     fields['feature'].widgetFactory = CheckBoxFieldWidget
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         return A2018IndicatorsDisplay(self, self.request)
 
 
@@ -36,7 +36,7 @@ class A2018IndicatorsMarineUnitId(MarineUnitIDSelectForm):
     """ TODO Not used
     """
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         return A2018IndicatorsDisplay(self, self.request)
 
     def default_marine_unit_id(self):
@@ -319,5 +319,5 @@ class A2018ArticleIndicators(EmbeddedForm):
     fields = Fields(interfaces.ICountryCode)
     fields['member_states'].widgetFactory = CheckBoxFieldWidget
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         return A2018IndicatorsGesComponent(self, self.request)

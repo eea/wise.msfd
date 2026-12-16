@@ -46,6 +46,8 @@ const REQUEST = {
   },
 };
 
+const compareStrings = (a, b) => String(a).localeCompare(String(b));
+
 const getMeasureImpacts = (data) => {
   const rawData = data.MeasureImpacts.buckets.map(({ key, doc_count }) => ({
     id: key,
@@ -176,12 +178,12 @@ const ChartsIntro = (props) => {
         },
       })
         .catch((error) => {
-          // eslint-disable-next-line
+          // eslint-disable-next-line no-console
           console.log('Error in making backend server request', error);
         })
         .then((response) => response.json())
         .catch((error) => {
-          // eslint-disable-next-line
+          // eslint-disable-next-line no-console
           console.log('Error in reading intro text from backend server', error);
         })
         .then((data) => setOutsideText(data?.text?.data));
@@ -243,7 +245,7 @@ const ChartsIntro = (props) => {
                     data={barData}
                     keys={Object.keys(barData[1] || {}) // [0] doesn't have all keys
                       .filter((k) => k !== 'Descriptor')
-                      .sort()}
+                      .sort(compareStrings)}
                     indexBy="Descriptor"
                   />
                 </div>
@@ -257,7 +259,7 @@ const ChartsIntro = (props) => {
                   columns={barData.map(({ Descriptor }) => Descriptor)}
                   rows={Object.keys(barData[1] || {})
                     .filter((k) => k !== 'Descriptor')
-                    .sort()}
+                    .sort(compareStrings)}
                 />
               </Grid.Column>
             </Grid.Row>

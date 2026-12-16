@@ -63,6 +63,59 @@ class AssessmentAreas2018(BaseNatSummaryView):
         return _id
 
     @db.use_db_session('2018')
+    def _area_from_db(self, data_db, mru_id):
+        """Return the reported area of a marine reporting unit"""
+
+        area = [
+            x.Area
+            for x in data_db
+            if x.thematicId == mru_id
+        ]
+
+        return area and int(round(area[0])) or 0
+
+    def _marine_waters_proportion(self, row, area, data_filtered):
+        """Return the percentage of marine waters covered by a unit"""
+
+        # prop_water = int(round((area / marine_waters_total) * 100))
+        prop_water = (
+            row.MRUCoverage and "{0:.1f}".format(float(row.MRUCoverage))
+            or 0
+        )
+
+        if not prop_water:
+            mw_total = [
+                x.MarineWatersArea
+                for x in data_filtered
+                if x.MarineWatersArea
+            ]
+            mw_total = mw_total and mw_total[0] or 0
+            if mw_total:
+                prop_water = int(round((area / mw_total) * 100))
+
+        return prop_water
+
+    def _descriptors_label(self, art8_art9_data, mru_id):
+        """Return the comma separated titles of a unit's descriptors"""
+
+        descr_list = set([
+            x[1]
+            for x in art8_art9_data
+            if x[0] == mru_id
+        ])
+        descr_list = sorted(descr_list, key=natural_sort_key)
+        descr_list_norm = []
+
+        for d in descr_list:
+            try:
+                desc = get_descriptor(d).template_vars['title']
+            except Exception:
+                desc = d
+
+            descr_list_norm.append(desc)
+
+        return ', '.join(descr_list_norm)
+
     def get_data(self):
         mapper_class = sql2018.MRUsPublication
         # mc_mru_descr = sql2018.MarineReportingUnit
@@ -107,50 +160,16 @@ class AssessmentAreas2018(BaseNatSummaryView):
             area = row.MRUArea and int(round(row.MRUArea)) or 0
 
             if not area:
-                area = [
-                    x.Area
-                    for x in data_db
-                    if x.thematicId == mru_id
-                ]
-                area = area and int(round(area[0])) or 0
+                area = self._area_from_db(data_db, mru_id)
 
             if not translation:
                 retrieve_translation(self.country_code, description)
 
             self._translatable_values.append(description)
 
-            # prop_water = int(round((area / marine_waters_total) * 100))
-            prop_water = (
-                row.MRUCoverage and "{0:.1f}".format(float(row.MRUCoverage)) 
-                or 0
-            )
-
-            if not prop_water:
-                mw_total = [
-                    x.MarineWatersArea
-                    for x in data_filtered
-                    if x.MarineWatersArea
-                ]
-                mw_total = mw_total and mw_total[0] or 0
-                prop_water = int(round((area / mw_total) * 100))
-
-            descr_list = set([
-                x[1]
-                for x in art8_art9_data
-                if x[0] == mru_id
-            ])
-            descr_list = sorted(descr_list, key=natural_sort_key)
-            descr_list_norm = []
-
-            for d in descr_list:
-                try:
-                    desc = get_descriptor(d).template_vars['title']
-                except:
-                    desc = d
-
-                descr_list_norm.append(desc)
-
-            descriptors = ', '.join(descr_list_norm)
+            prop_water = self._marine_waters_proportion(
+                row, area, data_filtered)
+            descriptors = self._descriptors_label(art8_art9_data, mru_id)
 
             res.append((row.MarineRegion, row.AssessmentArea, mru_id,
                         description, translation, '{:,}'.format(area),
@@ -235,7 +254,7 @@ class AssessmentAreas2018(BaseNatSummaryView):
             for d in descr_list:
                 try:
                     desc = get_descriptor(d).template_vars['title']
-                except:
+                except Exception:
                     desc = d
 
                 descr_list_norm.append(desc)

@@ -139,6 +139,32 @@ def _resort_fields(reportdef, fields):
     return final
 
 
+def _map_columns_by_gescomponent(dataset, descriptor):
+    """Map each column by its GESComponent, return (colmap, template col)"""
+
+    # colmap = {}
+    colmap = defaultdict(list)
+    tplobj = None
+
+    for col in dataset:
+        # rewrite the GESComponent feature. TODO: move this functionality
+        # to the Proxy2018 and XML file, with a getter
+
+        # if col.GESComponent in colmap:
+        #     continue
+
+        if col.GESComponent.is_descriptor():
+            colmap[col.GESComponent].append(col)
+        else:
+            col.GESComponent = descriptor[col.GESComponent.id]
+            colmap[col.GESComponent].append(col)
+
+        if tplobj is None:
+            tplobj = col
+
+    return colmap, tplobj
+
+
 def insert_missing_criterions(data, descriptor):
     """ For Art9 we want to show a row for all possible GESComponents,
     regardless if the MS has reported on that or not
@@ -164,27 +190,8 @@ def insert_missing_criterions(data, descriptor):
 
         # this proxy object will serve as template for new cloned columns,
         # to be able to show an empty column
-        tplobj = None
-
-        # colmap = {}
-        colmap = defaultdict(list)
+        colmap, tplobj = _map_columns_by_gescomponent(dataset, descriptor)
         new = []
-
-        for col in dataset:
-            # rewrite the GESComponent feature. TODO: move this functionality
-            # to the Proxy2018 and XML file, with a getter
-
-            # if col.GESComponent in colmap:
-            #     continue
-
-            if col.GESComponent.is_descriptor():
-                colmap[col.GESComponent].append(col)
-            else:
-                col.GESComponent = descriptor[col.GESComponent.id]
-                colmap[col.GESComponent].append(col)
-
-            if tplobj is None:
-                tplobj = col
 
         for c in criterions:
             if c in colmap:

@@ -7,7 +7,11 @@ from lxml.etree import fromstring, XMLSyntaxError
 
 from Products.Five.browser.pagetemplatefile import \
     ViewPageTemplateFile as Template
-from wise.msfd.data import get_report_filename, get_xml_report_data
+from wise.msfd.data import (
+    ReportDataError,
+    get_report_filename,
+    get_xml_report_data,
+)
 from wise.msfd.gescomponents import get_descriptor
 from wise.msfd.translation import retrieve_translation
 from wise.msfd.utils import (Item, ItemListFiltered, 
@@ -181,7 +185,7 @@ class Article13(BaseArticle2012):
     def auto_translate(self):
         try:
             self.setup_data()
-        except AssertionError:
+        except ReportDataError:
             return
 
         translatables = self.context.TRANSLATABLES
@@ -547,7 +551,7 @@ class Article18(Article13):
 
         return order
 
-    def _make_item(self, exception_node):
+    def _make_item(self, exception_node, mru=None, further_info=None):
         item = A18Item(self, exception_node)
 
         return item

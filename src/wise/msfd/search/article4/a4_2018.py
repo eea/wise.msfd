@@ -19,7 +19,7 @@ class A4MemberStatesForm(EmbeddedForm):
     fields = Fields(interfaces.IMemberStatesArt4)
     fields['member_states'].widgetFactory = CheckBoxFieldWidget
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         return A4ItemDisplay2018to2024(self, self.request)
 
 
@@ -54,7 +54,7 @@ class A4Form2018to2024(MarineUnitIDSelectForm):
 
         return len(res), res
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         return A4ItemDisplay2018to2024(self, self.request)
 
 
@@ -155,5 +155,5 @@ class A4Form2018to2024(EmbeddedForm):
     fields = Fields(interfaces.IStartArticles8910)
     fields['region_subregions'].widgetFactory = CheckBoxFieldWidget
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         return A4MemberStatesForm(self, self.request)

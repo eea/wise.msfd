@@ -22,6 +22,8 @@ from .utils import (get_form,
                     register_form_a9_2012, register_form_art9,
                     register_form_a10_2012, register_form_art10)
 
+C_2012_REPORTING_EXERCISE = "2012 reporting exercise"
+
 
 class StartView(BrowserView, BasePublicPage):
     main_forms = MAIN_FORMS
@@ -65,7 +67,7 @@ class StartRegionalCoopForm(EmbeddedForm):
     fields['region_subregions'].widgetFactory = CheckBoxFieldWidget
     session_name = '2012'
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         return RegionalCoopForm(self, self.request)
 
 
@@ -88,7 +90,7 @@ class RegionalCoopForm(EmbeddedForm):
     fields = Fields(interfaces.IMemberStatesArt6)
     fields['member_states'].widgetFactory = CheckBoxFieldWidget
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         return RegionalCoopItemDisplay(self, self.request)
 
 
@@ -150,13 +152,13 @@ class StartArticle10Form(MainForm):
 class StartArticle82012Form(EmbeddedForm):
     """ Select one of the article: 8(a,b,c,d)/9/10
     """
-    title = "2012 reporting exercise"
+    title = C_2012_REPORTING_EXERCISE
 
     fields = Fields(interfaces.IArticleSelectA8)
     session_name = '2012'
     permission = 'zope2.View'
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         # if self.data['article']:
         #     return RegionForm(self, self.request)
 
@@ -173,7 +175,7 @@ class MemberStatesFormArt9(EmbeddedForm):
     fields = Fields(interfaces.IMemberStates)
     fields['member_states'].widgetFactory = CheckBoxFieldWidget
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         # return AreaTypesForm(self, self.request)
 
         return A9Form(self, self.request)
@@ -181,13 +183,13 @@ class MemberStatesFormArt9(EmbeddedForm):
 
 @register_form_art9
 class StartArticle92012Form(EmbeddedForm):
-    title = "2012 reporting exercise"
+    title = C_2012_REPORTING_EXERCISE
     permission = "zope2.View"
     session_name = "2012"
 
     fields = Fields(interfaces.IReportTypeArt9)
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         klass = self.get_form_data_by_key(self, 'report_type')
 
         return klass(self, self.request)
@@ -200,7 +202,7 @@ class Article92012Form(EmbeddedForm):
     fields = Fields(interfaces.IRegionSubregions)
     fields['region_subregions'].widgetFactory = CheckBoxFieldWidget
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         return MemberStatesFormArt9(self, self.request)
 
 
@@ -209,13 +211,13 @@ StartArticle9View = wrap_form(StartArticle9Form, MainFormWrapper)
 
 @register_form_art10
 class StartArticle102012Form(EmbeddedForm):
-    title = "2012 reporting exercise"
+    title = C_2012_REPORTING_EXERCISE
     permission = "zope2.View"
     session_name = "2012"
 
     fields = Fields(interfaces.IReportTypeArt10)
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         klass = self.get_form_data_by_key(self, 'report_type')
 
         return klass(self, self.request)

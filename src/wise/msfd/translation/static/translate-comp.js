@@ -234,7 +234,7 @@
     });
 
     $("a.auto-translate").click(function () {
-      $this = $(this);
+      var $this = $(this);
       var url = "/marine/assessment-module/translate-text";
       var data = {};
       data["language"] = $this.attr("selectedlang");

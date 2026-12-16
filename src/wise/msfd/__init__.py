@@ -15,6 +15,8 @@ from zope.interface import Interface
 from zope.i18nmessageid.message import MessageFactory
 from .cache import install_patches
 
+PLONE_APP_IMAGECROPPING_INTERFACES = 'plone.app.imagecropping.interfaces'
+
 EEAMessageFactory = MessageFactory('eea')
 
 
@@ -115,18 +117,18 @@ class IPloneAppImagecroppingLayer(Interface):
     """Mock interface: IPloneAppImagecroppingLayer"""
 
 
-interfaces_mock = types.ModuleType('plone.app.imagecropping.interfaces')
+interfaces_mock = types.ModuleType(PLONE_APP_IMAGECROPPING_INTERFACES)
 interfaces_mock.IPloneAppImagecroppingLayer = IPloneAppImagecroppingLayer
-sys.modules['plone.app.imagecropping.interfaces'] = interfaces_mock
+sys.modules[PLONE_APP_IMAGECROPPING_INTERFACES] = interfaces_mock
 
 
 class IImageCroppingMarker(Interface):
     """Mock interface: IImageCroppingMarker"""
 
 
-interfaces_mock = types.ModuleType('plone.app.imagecropping.interfaces')
+interfaces_mock = types.ModuleType(PLONE_APP_IMAGECROPPING_INTERFACES)
 interfaces_mock.IImageCroppingMarker = IImageCroppingMarker
-sys.modules['plone.app.imagecropping.interfaces'] = interfaces_mock
+sys.modules[PLONE_APP_IMAGECROPPING_INTERFACES] = interfaces_mock
 
 
 class IEeaPrivacyscreenLayer(Interface):

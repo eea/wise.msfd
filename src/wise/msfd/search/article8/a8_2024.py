@@ -17,6 +17,10 @@ from wise.msfd.search import interfaces
 from wise.msfd.search.base import ItemDisplayForm
 from wise.msfd.search.utils import register_form_a8_2024, register_form_art8
 
+MSFD_DATABASE_IS_TIMED_OUT = "MSFD database is timed out"
+RELATED_INDICATOR_S = 'Related Indicator(s)'
+ARTICLE_8_1AB_GES_ASSESSMENTS = 'Article 8.1ab (GES assessments)'
+
 logger = logging.getLogger('wise.msfd')
 
 OVERALL_STATUS_BLACKLIST = (
@@ -24,6 +28,8 @@ OVERALL_STATUS_BLACKLIST = (
     'SnapshotId', 'Comment',
     'RelatedPressures', 'RelatedTargets',
 )
+
+EXCLUDED_QUERY_COLUMNS = ('SnapshotId', 'Comment', 'ReportingDate')
 
 ELEMENT_STATUS_DISPLAY_FIELDS = (
     'Element', 'Element2', 'SourceElementList', 'ElementExtent',
@@ -41,7 +47,7 @@ CRITERIA_VALUES_DISPLAY_FIELDS = (
     'ValueUnit', 'ProportionThresholdValue',
     'ProportionValueAchieved', 'ProportionThresholdValueUnit',
     'TrendParameter', 'ParameterAchieved',
-    'DescriptionParameter', 'Related Indicator(s)',
+    'DescriptionParameter', RELATED_INDICATOR_S,
 )
 
 TREEVIEW_BLACKLIST = (
@@ -52,7 +58,7 @@ TREEVIEW_BLACKLIST = (
 
 
 class A2024Art8GesDisplay(ItemDisplayForm):
-    record_title = title = 'Article 8.1ab (GES assessments)'
+    record_title = title = ARTICLE_8_1AB_GES_ASSESSMENTS
     session_name = '2024'
 
     mapper_class = sql2024.t_ART8_GES_OverallStatus
@@ -127,27 +133,122 @@ class A2024Art8GesDisplay(ItemDisplayForm):
                 filtered[k] = d[k]
         return filtered
 
+    def _common_conditions(self, table, country_code, mru, ges_component,
+                           feature):
+        """Return the query conditions shared by all article 8 tables"""
+
+        return [
+            table.c.CountryCode == country_code,
+            table.c.MarineReportingUnit == mru,
+            table.c.GEScomponent == ges_component,
+            table.c.Feature == feature,
+        ]
+
+    def _element2_condition(self, table, elem_element2):
+        """Return the query condition matching Element2"""
+
+        if elem_element2:
+            return table.c.Element2 == elem_element2
+
+        return or_(table.c.Element2 == '', table.c.Element2.is_(None))
+
+    def _related_indicators_cell(self, val):
+        """Return the ItemList of a criteria value's related indicators"""
+
+        indicator_str = val.get('RelatedIndicator', '') or ''
+
+        if not indicator_str:
+            return ''
+
+        indicators = [
+            x.strip()
+            for x in indicator_str.split(';')
+            if x.strip()
+        ]
+        values = [
+            ItemLabel(v, self.print_value(v))
+            for v in indicators
+        ]
+
+        return ItemList(values)
+
+    def _criteria_values(self, sess, country_code, mru, ges_component,
+                         feature, elem_element, elem_element2, criteria):
+        """Return the criteria values of one criteria status row"""
+
+        t_val = sql2024.t_ART8_GES_ElementStatus_CriteriaStatus_CriteriaValues
+
+        val_conditions = self._common_conditions(
+            t_val, country_code, mru, ges_component, feature) + [
+            t_val.c.Element == elem_element,
+            t_val.c.Criteria == criteria,
+            self._element2_condition(t_val, elem_element2),
+        ]
+
+        val_rows = sess.query(t_val).filter(*val_conditions) \
+            .order_by(t_val.c.Parameter).all()
+        val_dicts = db_objects_to_dict(
+            val_rows,
+            excluded_columns=EXCLUDED_QUERY_COLUMNS
+        )
+        res = []
+
+        for val in val_dicts:
+            cv = self._filter_dict(val, CRITERIA_VALUES_DISPLAY_FIELDS)
+            cv[RELATED_INDICATOR_S] = self._related_indicators_cell(val)
+            res.append(cv)
+
+        return res
+
+    def _criteria_statuses(self, sess, country_code, mru, ges_component,
+                           feature, elem):
+        """Return the criteria statuses of one element status row"""
+
+        t_crit = sql2024.t_ART8_GES_ElementStatus_CriteriaStatus
+        elem_element = elem.get('Element', '') or ''
+        elem_element2 = elem.get('Element2', '') or ''
+
+        crit_conditions = self._common_conditions(
+            t_crit, country_code, mru, ges_component, feature) + [
+            t_crit.c.Element == elem_element,
+            self._element2_condition(t_crit, elem_element2),
+        ]
+
+        crit_rows = sess.query(t_crit).filter(*crit_conditions) \
+            .order_by(t_crit.c.Criteria).all()
+        crit_dicts = db_objects_to_dict(
+            crit_rows,
+            excluded_columns=EXCLUDED_QUERY_COLUMNS
+        )
+        res = []
+
+        for crit in crit_dicts:
+            crit_status = self._filter_dict(
+                crit, CRITERIA_STATUS_DISPLAY_FIELDS
+            )
+            crit_status['_criteria_values'] = self._criteria_values(
+                sess, country_code, mru, ges_component, feature,
+                elem_element, elem_element2,
+                crit.get('Criteria', '') or '')
+            res.append(crit_status)
+
+        return res
+
     def _build_element_statuses(self, country_code, mru, ges_component,
                                 feature):
         t_elem = sql2024.t_ART8_GES_ElementStatus
-        t_crit = sql2024.t_ART8_GES_ElementStatus_CriteriaStatus
-        t_val = sql2024.t_ART8_GES_ElementStatus_CriteriaStatus_CriteriaValues
 
         sess = db.session()
 
-        conditions_elem = [
-            t_elem.c.CountryCode == country_code,
-            t_elem.c.MarineReportingUnit == mru,
-            t_elem.c.GEScomponent == ges_component,
-            t_elem.c.Feature == feature,
-        ]
+        conditions_elem = self._common_conditions(
+            t_elem, country_code, mru, ges_component, feature)
 
         try:
             element_rows = sess.query(t_elem).filter(*conditions_elem) \
                 .order_by(t_elem.c.Element).all()
             element_dicts = db_objects_to_dict(
                 element_rows,
-                excluded_columns=('SnapshotId', 'Comment', 'ReportingDate')
+                excluded_columns=EXCLUDED_QUERY_COLUMNS
             )
 
             final_rows = []
@@ -155,97 +256,12 @@ class A2024Art8GesDisplay(ItemDisplayForm):
             for elem in element_dicts:
                 elem_status = self._filter_dict(
                     elem, ELEMENT_STATUS_DISPLAY_FIELDS)
-                elem_status['_criteria_statuses'] = []
-
-                elem_element = elem.get('Element', '') or ''
-                elem_element2 = elem.get('Element2', '') or ''
-
-                crit_conditions = [
-                    t_crit.c.CountryCode == country_code,
-                    t_crit.c.MarineReportingUnit == mru,
-                    t_crit.c.GEScomponent == ges_component,
-                    t_crit.c.Feature == feature,
-                    t_crit.c.Element == elem_element,
-                ]
-                if elem_element2:
-                    crit_conditions.append(
-                        t_crit.c.Element2 == elem_element2
-                    )
-                else:
-                    crit_conditions.append(
-                        or_(t_crit.c.Element2 == '', t_crit.c.Element2.is_(None))
-                    )
-
-                crit_rows = sess.query(t_crit).filter(*crit_conditions) \
-                    .order_by(t_crit.c.Criteria).all()
-                crit_dicts = db_objects_to_dict(
-                    crit_rows,
-                    excluded_columns=('SnapshotId', 'Comment', 'ReportingDate')
-                )
-
-                for crit in crit_dicts:
-                    crit_status = self._filter_dict(
-                        crit, CRITERIA_STATUS_DISPLAY_FIELDS
-                    )
-                    crit_status['_criteria_values'] = []
-
-                    crit_criteria = crit.get('Criteria', '') or ''
-
-                    val_conditions = [
-                        t_val.c.CountryCode == country_code,
-                        t_val.c.MarineReportingUnit == mru,
-                        t_val.c.GEScomponent == ges_component,
-                        t_val.c.Feature == feature,
-                        t_val.c.Element == elem_element,
-                        t_val.c.Criteria == crit_criteria,
-                    ]
-                    if elem_element2:
-                        val_conditions.append(
-                            t_val.c.Element2 == elem_element2
-                        )
-                    else:
-                        val_conditions.append(
-                            or_(t_val.c.Element2 == '',
-                                t_val.c.Element2.is_(None))
-                        )
-
-                    val_rows = sess.query(t_val).filter(*val_conditions) \
-                        .order_by(t_val.c.Parameter).all()
-                    val_dicts = db_objects_to_dict(
-                        val_rows,
-                        excluded_columns=(
-                            'SnapshotId', 'Comment', 'ReportingDate',
-                        )
-                    )
-
-                    for val in val_dicts:
-                        cv = self._filter_dict(
-                            val, CRITERIA_VALUES_DISPLAY_FIELDS
-                        )
-
-                        indicator_str = val.get('RelatedIndicator', '') or ''
-                        if indicator_str:
-                            indicators = [
-                                x.strip()
-                                for x in indicator_str.split(';')
-                                if x.strip()
-                            ]
-                            values = [
-                                ItemLabel(v, self.print_value(v))
-                                for v in indicators
-                            ]
-                            cv['Related Indicator(s)'] = ItemList(values)
-                        else:
-                            cv['Related Indicator(s)'] = ''
-
-                        crit_status['_criteria_values'].append(cv)
-
-                    elem_status['_criteria_statuses'].append(crit_status)
-
+                elem_status['_criteria_statuses'] = self._criteria_statuses(
+                    sess, country_code, mru, ges_component, feature, elem)
                 final_rows.append(elem_status)
         except Exception:
             sess.rollback()
-            logger.exception("MSFD database is timed out")
+            logger.exception(MSFD_DATABASE_IS_TIMED_OUT)
             return []
 
         return sorted(final_rows, key=lambda d: d.get('Element', '') or '')
@@ -311,16 +327,16 @@ class A2024Art8GesDisplay(ItemDisplayForm):
                             ItemLabel(v, self.print_value(v))
                             for v in indicators
                         ]
-                        cv['Related Indicator(s)'] = ItemList(values)
+                        cv[RELATED_INDICATOR_S] = ItemList(values)
                     else:
-                        cv['Related Indicator(s)'] = ''
+                        cv[RELATED_INDICATOR_S] = ''
 
                     crit_status['_criteria_values'].append(cv)
 
                 final_rows.append(crit_status)
         except Exception:
             sess.rollback()
-            logger.exception("MSFD database is timed out")
+            logger.exception(MSFD_DATABASE_IS_TIMED_OUT)
             return []
 
         return final_rows
@@ -444,7 +460,7 @@ class A2024Art8GesDisplay(ItemDisplayForm):
             all_rows = q.all()
         except Exception:
             sess.rollback()
-            logger.exception("MSFD database is timed out")
+            logger.exception(MSFD_DATABASE_IS_TIMED_OUT)
             return []
 
         xlsdata = [
@@ -457,7 +473,7 @@ class A2024Art8GesDisplay(ItemDisplayForm):
 class A2024Art8MarineUnitID(MarineUnitIDSelectForm):
     mapper_class = sql2024.t_ART8_GES_OverallStatus
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         return A2024Art8GesDisplay(self, self.request)
 
     def default_marine_unit_id(self):
@@ -493,7 +509,7 @@ class A2024Art8MarineUnitID(MarineUnitIDSelectForm):
             res = [row[0] for row in q if row[0]]
         except Exception:
             sess.rollback()
-            logger.exception("MSFD database is timed out")
+            logger.exception(MSFD_DATABASE_IS_TIMED_OUT)
             return 0, []
 
         return len(res), sorted(res)
@@ -503,7 +519,7 @@ class A2024Art8Features(EmbeddedForm):
     fields = Fields(interfaces.IFeatures2024A8)
     fields['feature'].widgetFactory = CheckBoxFieldWidget
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         return A2024Art8MarineUnitID(self, self.request)
 
 
@@ -511,20 +527,20 @@ class A2024Art8GesComponents(EmbeddedForm):
     fields = Fields(interfaces.IGESComponents2024A8)
     fields['ges_component'].widgetFactory = CheckBoxFieldWidget
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         return A2024Art8Features(self, self.request)
 
 
 @register_form_a8_2024
 class A2024Article81ab(EmbeddedForm):
-    record_title = 'Article 8.1ab (GES assessments)'
-    title = 'Article 8.1ab (GES assessments)'
+    record_title = ARTICLE_8_1AB_GES_ASSESSMENTS
+    title = ARTICLE_8_1AB_GES_ASSESSMENTS
     mapper_class = sql2024.t_ART8_GES_OverallStatus
 
     fields = Fields(interfaces.ICountryCode2024A8)
     fields['member_states'].widgetFactory = CheckBoxFieldWidget
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         return A2024Art8GesComponents(self, self.request)
 
 
@@ -537,7 +553,7 @@ class StartArticle82024Form(EmbeddedForm):
     session_name = '2024'
     permission = 'zope2.View'
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         article = self.data['article']
 
         if article:

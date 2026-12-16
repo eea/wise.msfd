@@ -60,7 +60,7 @@ class A11MonitoringProgrammeForm2020(EmbeddedForm):
     def display_class(self):
         return A11MProgrammeDisplay2020
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         return A11MProgrammeMemberStateForm2020(self, self.request)
 
 
@@ -68,7 +68,7 @@ class A11MProgrammeMemberStateForm2020(EmbeddedForm):
     fields = Fields(interfaces.IMemberStatesArt112020)
     fields['member_states'].widgetFactory = CheckBoxFieldWidget
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         return A11MProgrammeDescriptorForm2020(self, self.request)
 
 
@@ -76,7 +76,7 @@ class A11MProgrammeDescriptorForm2020(EmbeddedForm):
     fields = Fields(interfaces.IGESComponentArt112020)
     fields['ges_component'].widgetFactory = CheckBoxFieldWidget
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         display_class = self.context.context.display_class
 
         return display_class(self, self.request)
@@ -403,7 +403,7 @@ class A11MonitoringStrategyForm2020(EmbeddedForm):
     def display_class(self):
         return A11MStrategyDisplay2020
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         return A11MProgrammeMemberStateForm2020(self, self.request)
 
 

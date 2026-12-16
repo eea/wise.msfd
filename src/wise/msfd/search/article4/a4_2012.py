@@ -177,5 +177,5 @@ class A4Form2012to2018(EmbeddedForm):
     fields = Fields(interfaces.IStartArticles8910)
     fields['region_subregions'].widgetFactory = CheckBoxFieldWidget
 
-    def get_subform(self):
+    def get_subform(self, klass=None):
         return MemberStatesForm(self, self.request)

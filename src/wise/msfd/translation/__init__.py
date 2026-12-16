@@ -36,7 +36,7 @@ def get_detected_lang(text):
 
     try:
         detect_lang = detect(text)
-    except:
+    except Exception:
         # Can't detect language if text is an url
         # it throws LangDetectException
         return None

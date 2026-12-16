@@ -119,7 +119,7 @@ def scoring_based(answers, scores):
         # eg. 'Not relevant' was removed, get the score from the last option
         try:
             score = scores[answ]
-        except:
+        except Exception:
             score = scores[-1]
 
         if score == '/':
@@ -278,7 +278,7 @@ class OverallScores(object):
 
             try:
                 score_achieved += _score
-            except:
+            except Exception:
                 pass
 
             max_score += _max_score

@@ -26,6 +26,8 @@ from .introduction import (
     MarineWatersTable, ReportingAreasTable, REGIONS_SUBREGIONS)
 from .descriptor_assessments import RegDescriptorLevelAssessments
 
+PT_OVERVIEW_PRESS_MARINE_ENV_TABLE_PT = 'pt/overview-press-marine-env-table.pt'
+
 logger = logging.getLogger('wise.msfd')
 
 
@@ -273,7 +275,7 @@ class UsesHumanActivitiesPressures(RegionalDescriptorsSimpleTable,
                                    UsesHumanActivities):
     title = 'Uses and human activities, and associated pressures'
     _id = 'reg-overview-uses'
-    template = ViewPageTemplateFile('pt/overview-press-marine-env-table.pt')
+    template = ViewPageTemplateFile(PT_OVERVIEW_PRESS_MARINE_ENV_TABLE_PT)
     # features = FEATURES_DB_2018
 
     @property
@@ -333,7 +335,7 @@ class PressuresAffectingDescriptors(RegionalDescriptorsSimpleTable,
                                     PressureTableMarineEnv):
     title = 'Pressures affecting descriptors'
     _id = 'reg-overview-press'
-    template = ViewPageTemplateFile('pt/overview-press-marine-env-table.pt')
+    template = ViewPageTemplateFile(PT_OVERVIEW_PRESS_MARINE_ENV_TABLE_PT)
 
     @property
     def country_code(self):
@@ -341,13 +343,49 @@ class PressuresAffectingDescriptors(RegionalDescriptorsSimpleTable,
 
         return countries
 
-    def setup_data(self):
-        # setup data to be available at 'features_pressures_data' attr
-        self.get_features_pressures_data()
-        data = self.features_pressures_data
+    def _rows_for_feature(self, data, feature, country_id,
+                          general_pressures, theme_general_pressures):
+        """Yield the data rows that apply to a feature of a country"""
+
+        for x in data:
+            if x[0] != country_id:
+                continue
+
+            feats = set(x[2].split(','))
+
+            if (feature in feats
+                    or general_pressures.intersection(feats)
+                    or theme_general_pressures.intersection(feats)):
+                yield x
+
+    def _descriptor_labels(self, rows):
+        """Return the reported descriptor labels of the given rows"""
+
+        descriptors_rep = []
+
+        for x in rows:
+            descr = x[1]
+
+            try:
+                descr_obj = get_descriptor(descr)
+                descr = descr_obj.template_vars['title']
+                descr_name = descr_obj.name
+            except Exception:
+                descr_name = descr
+
+            descriptors_rep.append((descr_name, descr))
+
+        return [
+            ItemLabel(*x)
+            for x in set(descriptors_rep)
+        ]
+
+    def _feature_table(self, data, value_fn, *args):
+        """Return the rows of a product of theme, feature and country"""
+
+        general_pressures = set(['PresAll', ])  # 'Unknown'
 
         out = []
-        general_pressures = set(['PresAll', ])  # 'Unknown'
 
         for theme, features_for_theme in self.features_needed:
             theme_data = []
@@ -361,42 +399,12 @@ class PressuresAffectingDescriptors(RegionalDescriptorsSimpleTable,
                 if feature.endswith('All'):
                     continue
 
-                feature_data = []
-                for country_id, country_name in self.available_countries:
-                    # if pressure is ending with 'All' it applies to all
-                    # features in the current theme
-                    descriptors_rep = []
-
-                    for x in data:
-                        descr = x[1]
-
-                        try:
-                            descr_obj = get_descriptor(descr)
-                            descr = descr_obj.template_vars['title']
-                            descr_name = descr_obj.name
-                        except:
-                            descr_name = descr
-
-                        ccode = x[0]
-
-                        if ccode != country_id:
-                            continue
-
-                        feats = set(x[2].split(','))
-
-                        if(feature in feats
-                            or general_pressures.intersection(feats)
-                            or theme_general_pressures.intersection(feats)):
-
-                            descriptors_rep.append((descr_name, descr))
-
-                    descriptors_rep = set(descriptors_rep)
-                    descriptors_rep = [
-                        ItemLabel(*x)
-                        for x in descriptors_rep
-                    ]
-
-                    feature_data.append(ItemListOverview(descriptors_rep))
+                feature_data = [
+                    value_fn(data, feature, country_id,
+                             general_pressures, theme_general_pressures,
+                             *args)
+                    for country_id, country_name in self.available_countries
+                ]
 
                 theme_data.append(
                     (self.get_feature_short_name(feature), feature_data)
@@ -406,6 +414,22 @@ class PressuresAffectingDescriptors(RegionalDescriptorsSimpleTable,
 
         return out
 
+    def setup_data(self):
+        # setup data to be available at 'features_pressures_data' attr
+        self.get_features_pressures_data()
+        data = self.features_pressures_data
+
+        return self._feature_table(data, self._descriptor_country_value)
+
+    def _descriptor_country_value(self, data, feature, country_id,
+                                  general_pressures, theme_general_pressures):
+        """Return the descriptors reported for a feature of a country"""
+
+        rows = self._rows_for_feature(
+            data, feature, country_id, general_pressures,
+            theme_general_pressures)
+
+        return ItemListOverview(self._descriptor_labels(rows))
 
 @register_section
 class ExtentGESAchieved(RegionalDescriptorsSimpleTable, GESExtentAchieved):
@@ -419,6 +443,32 @@ class ExtentGESAchieved(RegionalDescriptorsSimpleTable, GESExtentAchieved):
 
         return countries
 
+    def _ges_extent_country_values(self, data, feature, country_id):
+        """Return the GES extent values of a feature of a country"""
+
+        _v = [
+            x.GESExtentUnit
+            for x in data
+            if (x.CountryCode == country_id and
+                x.Feature == feature)
+        ]
+        _vals = Counter(_v)
+        len_v = len(_v)
+
+        if feature == 'PresEnvNISnew':
+            return [
+                "{0}: {1}".format(k, v)
+                for k, v in _vals.items()
+                if k
+            ]
+
+        return [
+            "{0}: {1} ({2} of {3})".format(
+                k, int((float(v) / len_v) * 100), v, len_v)
+            for k, v in _vals.items()
+            if k
+        ]
+
     def setup_data(self):
         data = self.get_ges_extent_data()
 
@@ -428,39 +478,16 @@ class ExtentGESAchieved(RegionalDescriptorsSimpleTable, GESExtentAchieved):
             descriptor_type_data = []
 
             for descriptor in descriptors:
-                descriptor_data = []
-
-                for feature in DESCRIPTORS_FEATURES[descriptor]:
-                    feature_data = []
-
-                    for country_id, country_name in self.available_countries:
-                        _v = [
-                            x.GESExtentUnit
-                            for x in data
-                            if (x.CountryCode == country_id and
-                                x.Feature == feature)
-                        ]
-                        _vals = Counter(_v)
-                        len_v = len(_v)
-
-                        if feature == 'PresEnvNISnew':
-                            _vals = [
-                                "{0}: {1}".format(k, v)
-                                for k, v in _vals.items()
-                                if k
-                            ]
-                        else:
-                            _vals = [
-                                "{0}: {1} ({2} of {3})".format(
-                                    k, int((float(v) / len_v) * 100), v, len_v)
-                                for k, v in _vals.items()
-                                if k
-                            ]
-
-                        feature_data.append(ItemListOverview(_vals))
-
-                    descriptor_data.append((get_label(feature, 'features'),
-                                           feature_data))
+                descriptor_data = [
+                    (get_label(feature, 'features'), [
+                        ItemListOverview(
+                            self._ges_extent_country_values(
+                                data, feature, country_id))
+                        for country_id, country_name
+                        in self.available_countries
+                    ])
+                    for feature in DESCRIPTORS_FEATURES[descriptor]
+                ]
 
                 descriptor_type_data.append([
                     self.get_descriptor_title(descriptor), descriptor_data])
@@ -496,6 +523,22 @@ class CurrentEnvitonmentalStatus(RegionalDescriptorsSimpleTable,
 
         return countries
 
+    def _ges_achieved_country_value(self, data, feature, country_id):
+        """Return the GES achieved value of a feature of a country"""
+
+        v = [
+            x.GESAchieved
+            for x in data
+            if (x.CountryCode == country_id and
+                x.Feature == feature)
+        ]
+        v = v and v[0] or ''
+
+        if v == "GES achieved":
+            return "GES achieved by 2018"
+
+        return v
+
     def setup_data(self):
         data = self.get_ges_extent_data()
 
@@ -505,27 +548,15 @@ class CurrentEnvitonmentalStatus(RegionalDescriptorsSimpleTable,
             descriptor_type_data = []
 
             for descriptor in descriptors:
-                descriptor_data = []
-
-                for feature in DESCRIPTORS_FEATURES[descriptor]:
-                    feature_data = []
-
-                    for country_id, country_name in self.available_countries:
-                        v = [
-                            x.GESAchieved
-                            for x in data
-                            if (x.CountryCode == country_id and
-                                x.Feature == feature)
-                        ]
-                        v = v and v[0] or ''
-                        
-                        if v == "GES achieved":
-                            v = "GES achieved by 2018"
-
-                        feature_data.append(v)
-
-                    descriptor_data.append((get_label(feature, 'features'),
-                                           feature_data))
+                descriptor_data = [
+                    (get_label(feature, 'features'), [
+                        self._ges_achieved_country_value(
+                            data, feature, country_id)
+                        for country_id, country_name
+                        in self.available_countries
+                    ])
+                    for feature in DESCRIPTORS_FEATURES[descriptor]
+                ]
 
                 descriptor_type_data.append([
                     self.get_descriptor_title(descriptor), descriptor_data])
@@ -534,88 +565,85 @@ class CurrentEnvitonmentalStatus(RegionalDescriptorsSimpleTable,
 
         return out
 
-
 @register_section
 class EnvironmentalTargets(RegionalDescriptorsSimpleTable,
                            PressureTableMarineEnv):
     title = 'Environmental targets on pressures'
     _id = 'reg-overview-env-target'
-    template = ViewPageTemplateFile('pt/overview-press-marine-env-table.pt')
+    template = ViewPageTemplateFile(PT_OVERVIEW_PRESS_MARINE_ENV_TABLE_PT)
 
     @property
     def country_code(self):
         countries = [x[0] for x in self.available_countries]
 
         return countries
+
+    def _targets_country_value(self, data, feature, country_id,
+                               general_pressures, theme_general_pressures):
+        """Return the number of targets of a feature of a country"""
+
+        targets_rep = []
+
+        for x in self._rows_for_feature(
+                data, feature, country_id, general_pressures,
+                theme_general_pressures):
+            targets = x[3]
+
+            if not targets:
+                continue
+
+            targets_rep.extend(targets.split(','))
+
+        return len(set(targets_rep))
 
     def setup_data(self):
         # setup data to be available at 'features_pressures_data' attr
         self.get_features_pressures_data()
         data = self.features_pressures_data
 
-        out = []
-        general_pressures = set(['PresAll', ])  # 'Unknown'
-
-        for theme, features_for_theme in self.features_needed:
-            theme_data = []
-            theme_general_pressures = set([
-                x
-                for x in features_for_theme
-                if x.endswith('All')
-            ])
-
-            for feature in features_for_theme:
-                if feature.endswith('All'):
-                    continue
-
-                feature_data = []
-                for country_id, country_name in self.available_countries:
-                    # if pressure is ending with 'All' it applies to all
-                    # features in the current theme
-                    targets_rep = []
-
-                    for x in data:
-                        targets = x[3]
-                        ccode = x[0]
-
-                        if not targets:
-                            continue
-
-                        if ccode != country_id:
-                            continue
-
-                        feats = set(x[2].split(','))
-
-                        if(feature in feats
-                            or general_pressures.intersection(feats)
-                            or theme_general_pressures.intersection(feats)):
-
-                            targets_rep.extend(targets.split(','))
-
-                    targets_count = len(set(targets_rep))
-
-                    feature_data.append(targets_count)
-
-                theme_data.append(
-                    (self.get_feature_short_name(feature), feature_data)
-                )
-
-            out.append((theme, theme_data))
-
-        return out
-
+        return self._feature_table(data, self._targets_country_value)
 
 @register_section
 class MeasuresPressures(RegionalDescriptorsSimpleTable, ProgrammesOfMeasures):
     title = 'Measures on pressures'
     _id = 'reg-overview-meas'
-    template = ViewPageTemplateFile('pt/overview-press-marine-env-table.pt')
+    template = ViewPageTemplateFile(PT_OVERVIEW_PRESS_MARINE_ENV_TABLE_PT)
 
     @property
     def country_code(self):
         countries = [x[0] for x in self.available_countries]
 
         return countries
+
+    def _measures_country_value(self, data, feature, country_id,
+                                general_pressures, theme_general_pressures,
+                                measures_data):
+        """Return the number of measures of a feature of a country"""
+
+        targets_rep = set()
+
+        for x in self._rows_for_feature(
+                data, feature, country_id, general_pressures,
+                theme_general_pressures):
+            targets = x[3]
+
+            if not targets:
+                continue
+
+            targets_rep.update(targets.split(','))
+
+        measures = [
+            r.Measures.split(',')
+            for r in measures_data
+            if r.TargetCode in targets_rep
+        ]
+        measures_flat = [
+            measure
+            for sublist in measures
+            for measure in sublist
+        ]
+
+        return len(set(measures_flat))
 
     def setup_data(self):
         # setup data to be available at 'features_pressures_data' attr
@@ -623,75 +651,15 @@ class MeasuresPressures(RegionalDescriptorsSimpleTable, ProgrammesOfMeasures):
         data = self.features_pressures_data
         measures_data = self.get_measures_data()
 
-        out = []
-        general_pressures = set(['PresAll', ])  # 'Unknown'
-
-        for theme, features_for_theme in self.features_needed:
-            theme_data = []
-            theme_general_pressures = set([
-                x
-                for x in features_for_theme
-                if x.endswith('All')
-            ])
-
-            for feature in features_for_theme:
-                if feature.endswith('All'):
-                    continue
-
-                feature_data = []
-                for country_id, country_name in self.available_countries:
-                    # if pressure is ending with 'All' it applies to all
-                    # features in the current theme
-                    targets_rep = []
-
-                    for x in data:
-                        targets = x[3]
-                        ccode = x[0]
-
-                        if not targets:
-                            continue
-
-                        if ccode != country_id:
-                            continue
-
-                        feats = set(x[2].split(','))
-
-                        if(feature in feats
-                            or general_pressures.intersection(feats)
-                            or theme_general_pressures.intersection(feats)):
-
-                            targets_rep.extend(targets.split(','))
-
-                    targets_rep = set(targets_rep)
-
-                    measures = [
-                        r.Measures.split(',')
-                        for r in measures_data
-                        if r.TargetCode in targets_rep
-                    ]
-                    measures_flat = [
-                        measure
-                        for sublist in measures
-                        for measure in sublist
-                    ]
-
-                    feature_data.append(len(set(measures_flat)))
-
-                theme_data.append(
-                    (self.get_feature_short_name(feature), feature_data)
-                )
-
-            out.append((theme, theme_data))
-
-        return out
-
+        return self._feature_table(
+            data, self._measures_country_value, measures_data)
 
 @register_section
 class ExceptionsGESAchieved(RegionalDescriptorsSimpleTable,
                             ExceptionsReported):
     title = 'Exceptions reported when targets or GES cannot be achieved'
     _id = 'reg-overview-exception'
-    template = ViewPageTemplateFile('pt/overview-press-marine-env-table.pt')
+    template = ViewPageTemplateFile(PT_OVERVIEW_PRESS_MARINE_ENV_TABLE_PT)
 
     @property
     def country_code(self):
@@ -739,6 +707,34 @@ class BaseNationalAssessmentOverviewTable(RegionalDescriptorsSimpleTable,
     template = ViewPageTemplateFile('pt/overview-assessment-summary.pt')
     section = 'national'
 
+    def _country_assessment_values(self, country_id, country_name,
+                                   descriptor):
+        """Return the assessment values of a country's regions"""
+
+        data = NATIONAL_ASSESSMENT_DATA[country_id]
+        regions = set([
+            x[0]
+            for x in data
+            if (x[0] == self.region_code
+                or x[0] in self.subregions)
+        ])
+
+        if country_name not in [x[0] for x in self.table_headers]:
+            self.table_headers.append((country_name, regions))
+
+        values = []
+
+        for region in regions:
+            __key = (region, descriptor, self.article, self.year)
+            val = data[__key]
+
+            if not val:
+                val = ['Not assessed', '3']
+
+            values.append(val)
+
+        return values
+
     def setup_data(self):
         self.table_headers = []
 
@@ -751,25 +747,9 @@ class BaseNationalAssessmentOverviewTable(RegionalDescriptorsSimpleTable,
                 descriptor_data = []
 
                 for country_id, country_name in self.available_countries:
-                    data = NATIONAL_ASSESSMENT_DATA[country_id]
-                    regions = set([
-                        x[0]
-                        for x in data
-                        if (x[0] == self.region_code
-                            or x[0] in self.subregions)
-                    ])
-
-                    if country_name not in [x[0] for x in self.table_headers]:
-                        self.table_headers.append((country_name, regions))
-
-                    for region in regions:
-                        __key = (region, descriptor, self.article, self.year)
-                        val = data[__key]
-
-                        if not val:
-                            val = ['Not assessed', '3']
-
-                        descriptor_data.append(val)
+                    descriptor_data.extend(
+                        self._country_assessment_values(
+                            country_id, country_name, descriptor))
 
                 descriptor_type_data.append([
                     self.get_descriptor_title(descriptor), descriptor_data])
@@ -777,7 +757,6 @@ class BaseNationalAssessmentOverviewTable(RegionalDescriptorsSimpleTable,
             out.append([descr_type, descriptor_type_data])
 
         return out
-
 
 @register_section
 class Article92012(BaseNationalAssessmentOverviewTable):

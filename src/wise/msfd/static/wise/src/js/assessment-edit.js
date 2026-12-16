@@ -1,4 +1,10 @@
 (function ($) {
+  function escapeHtml(str) {
+    var div = document.createElement('div');
+    div.textContent = str;
+    return div.innerHTML;
+  }
+
   $.fn.isInViewport = function () {
     var elementTop = $(this).offset().top;
     var elementBottom = elementTop + $(this).outerHeight();
@@ -17,12 +23,12 @@
 
   function colorComments() {
     // setup colored chat depending on user
-    colorPalette = {
+    var colorPalette = {
       light: ["lightgreen", "lightblue", "lightgoldenrodyellow", "lightgrey"],
       dark: ["darkgreen", "darkblue", "darkmagenta", "darkred"],
     };
 
-    usernames = {
+    var usernames = {
       light: [],
       dark: [],
     };
@@ -42,10 +48,10 @@
       var groupId = $commentName.attr("group-id");
       var colorP = colorPalette[groupId];
 
-      indx = usernames[groupId].indexOf(commenter);
-      color = colorP[indx % colorP.length];
+      var indx = usernames[groupId].indexOf(commenter);
+      var color = colorP[indx % colorP.length];
 
-      $comment = $(this).find(".comment");
+      var $comment = $(this).find(".comment");
       $comment.css("background-color", color);
       if (groupId === "light") {
         $comment.css("color", "black");
@@ -82,7 +88,7 @@
     var url = "./@@ast-comments?q=" + qid + "&thread_id=" + threadId;
     $.get(url, function (text) {
       //console.log('getting comments from url', url);
-      $el.html(text);
+      $el.html(escapeHtml(text));
       colorComments();
       setupAccordions($el);
     });
@@ -91,7 +97,7 @@
   function setupDeleteComments($el) {
     $el.find(".comms .comm-del").each(function () {
       var $this = $(this);
-      clickEventExists = $this.data("click-event-setup");
+      var clickEventExists = $this.data("click-event-setup");
       if (clickEventExists === "true") {
         return;
       }
@@ -126,7 +132,7 @@
           };
           $.post(url, data, function (text) {
             setCommentCookie();
-            $comel.html(text);
+            $comel.html(escapeHtml(text));
             colorComments();
             setupAccordions($el);
           });
@@ -138,7 +144,7 @@
   function setupEditComments($el) {
     $el.find(".comms .comm-edit").each(function () {
       var $this = $(this);
-      clickEventExists = $this.data("click-event-setup");
+      var clickEventExists = $this.data("click-event-setup");
       if (clickEventExists === "true") {
         return;
       }
@@ -200,22 +206,22 @@
       var threadId = $comel.data("thread-id");
       var text = $textarea.val();
 
-      if (!text) return false;
+      if (text) {
+        var url = "./@@add_comment";
+        var data = {
+          text: text,
+          q: qid,
+          thread_id: threadId,
+        };
 
-      var url = "./@@add_comment";
-      var data = {
-        text: text,
-        q: qid,
-        thread_id: threadId,
-      };
-
-      $.post(url, data, function (text) {
-        setCommentCookie();
-        $comel.html(text);
-        $textarea.val("");
-        colorComments();
-        setupAccordions($comel);
-      });
+        $.post(url, data, function (text) {
+          setCommentCookie();
+          $comel.html(escapeHtml(text));
+          $textarea.val("");
+          colorComments();
+          setupAccordions($comel);
+        });
+      }
       // console.log(qid, text);
       return false;
     });
@@ -239,7 +245,7 @@
     });
 
     $(".right.discussion .comments").click(function () {
-      $thisComm = $(this).closest(".right");
+      var $thisComm = $(this).closest(".right");
 
       if ($thisComm.hasClass("inactive")) {
         $thisComm.toggleClass("inactive");
@@ -405,7 +411,7 @@
     $("i.question-intro").click(function () {
       var questionIntroText = $(this).data().text;
       var questionId = $(this).data().questionid;
-      $("#question-intro .modal-body").html(questionIntroText);
+      $("#question-intro .modal-body").text(questionIntroText);
       $("#question-intro .modal-title .modal-question-id").text(questionId);
     });
   }
@@ -443,7 +449,7 @@
 
       $.post(url, $(this).serialize(), function (text) {
         setCommentCookie();
-        $comel.html(text);
+        $comel.html(escapeHtml(text));
         colorComments();
         setupAccordions($el);
         $("#edit-comment-modal *").css("cursor", "default");

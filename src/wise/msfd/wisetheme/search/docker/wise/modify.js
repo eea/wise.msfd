@@ -1,4 +1,4 @@
-descr_values = {
+const descr_values = {
   "D1":"Biodiversity",
   "D2":"NIS",
   "D3":"Commercial fish",
@@ -22,7 +22,7 @@ function rename_key(doc, old_key, new_key){
 
 function normalize_doc(doc){
   let keys = Object.keys(doc)
-  for (var i = 1; i < keys.length; i++){
+  for (let i = 1; i < keys.length; i++){
     let old_key = keys[i];
     let new_key = old_key.replace(/[\W_]+?/g,"_");
     doc = rename_key(doc, old_key, new_key)
@@ -42,9 +42,9 @@ module.exports = function(doc){
 //console.log(modified_doc)
 
     try{
-      var descriptors = [];
-      var descriptors_flags = [];
-      for (var i = 1; i < 12; i++){
+      const descriptors = [];
+      const descriptors_flags = [];
+      for (let i = 1; i < 12; i++){
         if (modified_doc['D' + i] !== 0){
           descriptors.push(descr_values['D' + i]);
           descriptors_flags.push('D' + i);
@@ -87,7 +87,7 @@ module.exports = function(doc){
 
       let notm = modified_doc['Nature of the measure'].split(", ");
       let notm_list = [];
-      for (var i = 0; i < notm.length; i++){
+      for (let i = 0; i < notm.length; i++){
         if (notm[i] === "technical measure"){
           notm[i] = "technical measures"
         }

@@ -17,6 +17,18 @@ from ....base import BaseArticle2012
 from ...data import REPORT_DEFS
 import six
 
+PRESSURE_1_RANK = 'Pressure 1 (rank)'
+PRESSURE_2_RANK = 'Pressure 2 (rank)'
+PRESSURE_3_RANK = 'Pressure 3 (rank)'
+W_REPORTINGFEATURE_TEXT = 'w:ReportingFeature/text()'
+W_PRESSURES_W_DESCRIPTION_TEXT = 'w:Pressures/w:Description/text()'
+W_PRESSURES_W_PRESSURE1_TEXT = 'w:Pressures/w:Pressure1/text()'
+W_PRESSURES_W_RANK1_TEXT = 'w:Pressures/w:Rank1/text()'
+W_PRESSURES_W_PRESSURE2_TEXT = 'w:Pressures/w:Pressure2/text()'
+W_PRESSURES_W_RANK2_TEXT = 'w:Pressures/w:Rank2/text()'
+W_PRESSURES_W_PRESSURE3_TEXT = 'w:Pressures/w:Pressure3/text()'
+W_PRESSURES_W_RANK3_TEXT = 'w:Pressures/w:Rank3/text()'
+
 logger = logging.getLogger('wise.msfd')
 NODE_NAME_SUB = re.compile(r'\s\(\d+\)$')
 
@@ -97,9 +109,9 @@ class A8ESAThemesItem(Item):
             ('Cost of degradation: value', self.cod_value()),
             ('Cost of degradation: value confidence', self.cod_confidence()),
             ('Characteristics: information gaps', self.characteristics_info()),
-            ('Pressure 1 (rank)', self.pressure_rank1()),
-            ('Pressure 2 (rank)', self.pressure_rank2()),
-            ('Pressure 3 (rank)', self.pressure_rank3()),
+            (PRESSURE_1_RANK, self.pressure_rank1()),
+            (PRESSURE_2_RANK, self.pressure_rank2()),
+            (PRESSURE_3_RANK, self.pressure_rank3()),
         ]
 
         for title, value in attrs:
@@ -109,7 +121,7 @@ class A8ESAThemesItem(Item):
         self.attributes = attrs
 
     def feature(self):
-        v = self.g['w:ReportingFeature/text()']
+        v = self.g[W_REPORTINGFEATURE_TEXT]
 
         return v and v[0] or ''
 
@@ -153,13 +165,13 @@ class A8ESAThemesItem(Item):
         return v
     
     def pressures_description(self):
-        v = self.g['w:Pressures/w:Description/text()']
+        v = self.g[W_PRESSURES_W_DESCRIPTION_TEXT]
 
         return v and v[0] or ''
     
     def pressure_rank1(self):
-        pressure = self.g['w:Pressures/w:Pressure1/text()']
-        rank = self.g['w:Pressures/w:Rank1/text()']
+        pressure = self.g[W_PRESSURES_W_PRESSURE1_TEXT]
+        rank = self.g[W_PRESSURES_W_RANK1_TEXT]
         pressure = pressure and pressure[0] or ''
         rank = rank and rank[0] or ''
         v = u"{}-{}".format(pressure, rank)
@@ -167,8 +179,8 @@ class A8ESAThemesItem(Item):
         return v
 
     def pressure_rank2(self):
-        pressure = self.g['w:Pressures/w:Pressure2/text()']
-        rank = self.g['w:Pressures/w:Rank2/text()']
+        pressure = self.g[W_PRESSURES_W_PRESSURE2_TEXT]
+        rank = self.g[W_PRESSURES_W_RANK2_TEXT]
         pressure = pressure and pressure[0] or ''
         rank = rank and rank[0] or ''
         v = u"{}-{}".format(pressure, rank)
@@ -176,8 +188,8 @@ class A8ESAThemesItem(Item):
         return v
 
     def pressure_rank3(self):
-        pressure = self.g['w:Pressures/w:Pressure3/text()']
-        rank = self.g['w:Pressures/w:Rank3/text()']
+        pressure = self.g[W_PRESSURES_W_PRESSURE3_TEXT]
+        rank = self.g[W_PRESSURES_W_RANK3_TEXT]
         pressure = pressure and pressure[0] or ''
         rank = rank and rank[0] or ''
         v = u"{}-{}".format(pressure, rank)
@@ -211,9 +223,9 @@ class A8ESAEcosystemServicesItem(Item):
 
         attrs_extended = [
             ('Pressures: description', self.pressures_description()),
-            ('Pressure 1 (rank)', self.pressure_rank1()),
-            ('Pressure 2 (rank)', self.pressure_rank2()),
-            ('Pressure 3 (rank)', self.pressure_rank3()),
+            (PRESSURE_1_RANK, self.pressure_rank1()),
+            (PRESSURE_2_RANK, self.pressure_rank2()),
+            (PRESSURE_3_RANK, self.pressure_rank3()),
         ]
         attrs.extend(attrs_extended)
 
@@ -224,7 +236,7 @@ class A8ESAEcosystemServicesItem(Item):
         self.attributes = attrs
 
     def feature(self):
-        v = self.g['w:ReportingFeature/text()']
+        v = self.g[W_REPORTINGFEATURE_TEXT]
 
         return v and v[0] or ''
     
@@ -258,13 +270,13 @@ class A8ESAEcosystemServicesItem(Item):
         return v
 
     def pressures_description(self):
-        v = self.g['w:Pressures/w:Description/text()']
+        v = self.g[W_PRESSURES_W_DESCRIPTION_TEXT]
 
         return v and v[0] or ''
     
     def pressure_rank1(self):
-        pressure = self.g['w:Pressures/w:Pressure1/text()']
-        rank = self.g['w:Pressures/w:Rank1/text()']
+        pressure = self.g[W_PRESSURES_W_PRESSURE1_TEXT]
+        rank = self.g[W_PRESSURES_W_RANK1_TEXT]
         pressure = pressure and pressure[0] or ''
         rank = rank and rank[0] or ''
         v = u"{}-{}".format(pressure, rank)
@@ -272,8 +284,8 @@ class A8ESAEcosystemServicesItem(Item):
         return v
 
     def pressure_rank2(self):
-        pressure = self.g['w:Pressures/w:Pressure2/text()']
-        rank = self.g['w:Pressures/w:Rank2/text()']
+        pressure = self.g[W_PRESSURES_W_PRESSURE2_TEXT]
+        rank = self.g[W_PRESSURES_W_RANK2_TEXT]
         pressure = pressure and pressure[0] or ''
         rank = rank and rank[0] or ''
         v = u"{}-{}".format(pressure, rank)
@@ -281,8 +293,8 @@ class A8ESAEcosystemServicesItem(Item):
         return v
 
     def pressure_rank3(self):
-        pressure = self.g['w:Pressures/w:Pressure3/text()']
-        rank = self.g['w:Pressures/w:Rank3/text()']
+        pressure = self.g[W_PRESSURES_W_PRESSURE3_TEXT]
+        rank = self.g[W_PRESSURES_W_RANK3_TEXT]
         pressure = pressure and pressure[0] or ''
         rank = rank and rank[0] or ''
         v = u"{}-{}".format(pressure, rank)
@@ -346,9 +358,9 @@ class A8ESAUsesActivityItem(Item):
             ('Information gaps', self.info_gaps()),
             ('Dependencies', self.dependencies()),
             ('Pressures: description', self.pressures_description()),
-            ('Pressure 1 (rank)', self.pressure_rank1()),
-            ('Pressure 2 (rank)', self.pressure_rank2()),
-            ('Pressure 3 (rank)', self.pressure_rank3()),
+            (PRESSURE_1_RANK, self.pressure_rank1()),
+            (PRESSURE_2_RANK, self.pressure_rank2()),
+            (PRESSURE_3_RANK, self.pressure_rank3()),
         ]
 
         attrs.extend(attrs_extended)
@@ -361,7 +373,7 @@ class A8ESAUsesActivityItem(Item):
         self.attributes = attrs
 
     def feature(self):
-        v = self.g['w:ReportingFeature/text()']
+        v = self.g[W_REPORTINGFEATURE_TEXT]
 
         return v and v[0] or ''
 
@@ -512,13 +524,13 @@ class A8ESAUsesActivityItem(Item):
         return v and v[0] or ''
 
     def pressures_description(self):
-        v = self.g['w:Pressures/w:Description/text()']
+        v = self.g[W_PRESSURES_W_DESCRIPTION_TEXT]
 
         return v and v[0] or ''
 
     def pressure_rank1(self):
-        pressure = self.g['w:Pressures/w:Pressure1/text()']
-        rank = self.g['w:Pressures/w:Rank1/text()']
+        pressure = self.g[W_PRESSURES_W_PRESSURE1_TEXT]
+        rank = self.g[W_PRESSURES_W_RANK1_TEXT]
         pressure = pressure and pressure[0] or ''
         rank = rank and rank[0] or ''
         v = u"{}-{}".format(pressure, rank)
@@ -526,8 +538,8 @@ class A8ESAUsesActivityItem(Item):
         return v
 
     def pressure_rank2(self):
-        pressure = self.g['w:Pressures/w:Pressure2/text()']
-        rank = self.g['w:Pressures/w:Rank2/text()']
+        pressure = self.g[W_PRESSURES_W_PRESSURE2_TEXT]
+        rank = self.g[W_PRESSURES_W_RANK2_TEXT]
         pressure = pressure and pressure[0] or ''
         rank = rank and rank[0] or ''
         v = u"{}-{}".format(pressure, rank)
@@ -535,8 +547,8 @@ class A8ESAUsesActivityItem(Item):
         return v
 
     def pressure_rank3(self):
-        pressure = self.g['w:Pressures/w:Pressure3/text()']
-        rank = self.g['w:Pressures/w:Rank3/text()']
+        pressure = self.g[W_PRESSURES_W_PRESSURE3_TEXT]
+        rank = self.g[W_PRESSURES_W_RANK3_TEXT]
         pressure = pressure and pressure[0] or ''
         rank = rank and rank[0] or ''
         v = u"{}-{}".format(pressure, rank)
@@ -639,25 +651,29 @@ class Article8ESA(BaseArticle2012):
 
         return self.template()
 
+    def _translate_row(self, row, translatables, seen):
+        """Retrieve translations for the translatable values of a row"""
+
+        if not row or row.title not in translatables:
+            return
+
+        for value in row.raw_values:
+            if not isinstance(value, six.string_types):
+                continue
+
+            if value in seen:
+                continue
+
+            retrieve_translation(self.country_code, value)
+            seen.add(value)
+
     def auto_translate(self):
         self.setup_data()
         translatables = self.context.TRANSLATABLES
         seen = set()
 
-        for table in self.rows.items():
-            muid, table_data = table
-
+        for muid, table_data in self.rows.items():
             for row in table_data:
-                if not row:
-                    continue
-                if row.title not in translatables:
-                    continue
-
-                for value in row.raw_values:
-                    if not isinstance(value, six.string_types):
-                        continue
-                    if value not in seen:
-                        retrieve_translation(self.country_code, value)
-                        seen.add(value)
+                self._translate_row(row, translatables, seen)
 
         return ''

@@ -175,16 +175,42 @@ class MSRecommendationsEditForm(BaseView, Form):
         forms = defaultdict(list)
 
         # TODO better naming
+        recommendations_grouped = self._grouped_recommendations(storage_recom)
+
+        # # TODO better naming
+        for _key, recommendations in recommendations_grouped.items():
+            for recommendation_tuple in recommendations:
+                forms[_key].append(
+                    self._recommendation_form(
+                        _key, recommendation_tuple, terms,
+                        recommendations_data)
+                )
+
+            forms[_key] = sorted(forms[_key], key=lambda i: i.region)
+            forms[_key].append(
+                self._comment_form(_key, recommendations_data))
+
+        sorted_forms = []
+        for _key, subforms in forms.items():
+            sorted_forms.append((_key, subforms))
+
+        sorted_forms = sorted(sorted_forms)
+
+        return sorted_forms
+
+    def _grouped_recommendations(self, storage_recom):
+        """Group the recommendations by (code, topic, text)"""
+
         recommendations_grouped = defaultdict(list)
-        
+
         for code, recommendation in storage_recom.items():
             for region_code, region_title in self.region_codes:
                 is_needed = self.recommendation_needed(
                     region_code, recommendation.ms_region)
-            
+
                 if not is_needed:
                     continue
-                
+
                 rec_code = recommendation.code.strip()
                 topic = recommendation.topic.strip()
                 text = recommendation.text.strip()
@@ -192,72 +218,70 @@ class MSRecommendationsEditForm(BaseView, Form):
                 _key = (rec_code, topic, text)
 
                 recommendations_grouped[_key].append(
-                    ((rec_code, topic, region_code, region_title), recommendation)
+                    ((rec_code, topic, region_code, region_title),
+                     recommendation)
                 )
 
-        # # TODO better naming
-        for _key, recommendations in recommendations_grouped.items():
-            for recommendation_tuple in recommendations:
-                form = EmbeddedForm(self, self.request)
-                fields = []  # descriptors
+        return recommendations_grouped
 
-                recommendation = recommendation_tuple[1]
-                ms_region = recommendation.ms_region
-                rec_code = recommendation_tuple[0][0]
-                topic = recommendation_tuple[0][1]
-                region_code = recommendation_tuple[0][2]
-                region_title = recommendation_tuple[0][3]
+    def _recommendation_form(self, _key, recommendation_tuple, terms,
+                             recommendations_data):
+        """Return the form holding the descriptor choices of a
+        recommendation"""
 
-                for descr_code, descr_title in self.descriptors:
-                    if descr_code not in recommendation.descriptors:
-                        continue
-                    
-                    # default = u'By 2024'
-                    field_name = "{}_{}_{}".format(
-                        "_".join((_key[0], _key[1])), 
-                        "-".join(ms_region) + '-' + region_code, descr_code)
-                    default = recommendations_data.get(field_name, u'By 2024')
-                    field = Choice(
-                        title=six.text_type(descr_code),
-                        __name__=field_name,
-                        vocabulary=SimpleVocabulary(terms),
-                        required=False,
-                        default=default,
-                    )
-                    # field._criteria = criteria
-                    fields.append(field)
+        form = EmbeddedForm(self, self.request)
+        fields = []  # descriptors
 
-                form.fields = Fields(*fields)
-                form.recommendation = recommendation
-                form.region = region_code
-                form.region_title = region_title
-                form.ms_region = ms_region
-                forms[_key].append(form)
+        recommendation = recommendation_tuple[1]
+        ms_region = recommendation.ms_region
+        region_code = recommendation_tuple[0][2]
+        region_title = recommendation_tuple[0][3]
 
-            forms[_key] = sorted(forms[_key], key=lambda i: i.region)
+        for descr_code, descr_title in self.descriptors:
+            if descr_code not in recommendation.descriptors:
+                continue
 
-            field_name = "{}_comment".format(
-                "_".join((_key[0], _key[1])))
-            default = recommendations_data.get(field_name, None)
+            # default = u'By 2024'
+            field_name = "{}_{}_{}".format(
+                "_".join((_key[0], _key[1])),
+                "-".join(ms_region) + '-' + region_code, descr_code)
+            default = recommendations_data.get(field_name, u'By 2024')
+            field = Choice(
+                title=six.text_type(descr_code),
+                __name__=field_name,
+                vocabulary=SimpleVocabulary(terms),
+                required=False,
+                default=default,
+            )
+            # field._criteria = criteria
+            fields.append(field)
 
-            text_form = EmbeddedForm(self, self.request)
-            text_field = [Text(
-                    title=u'Comments on recommendation',
-                    __name__=field_name, 
-                    required=False, 
-                    default=default
-                )]
+        form.fields = Fields(*fields)
+        form.recommendation = recommendation
+        form.region = region_code
+        form.region_title = region_title
+        form.ms_region = ms_region
 
-            text_form.fields = Fields(*text_field)
-            forms[_key].append(text_form)
-        
-        sorted_forms = []
-        for _key, subforms in forms.items():
-            sorted_forms.append((_key, subforms))
+        return form
 
-        sorted_forms = sorted(sorted_forms)
-        
-        return sorted_forms
+    def _comment_form(self, _key, recommendations_data):
+        """Return the form holding the comment field of a recommendation"""
+
+        field_name = "{}_comment".format(
+            "_".join((_key[0], _key[1])))
+        default = recommendations_data.get(field_name, None)
+
+        text_form = EmbeddedForm(self, self.request)
+        text_field = [Text(
+                title=u'Comments on recommendation',
+                __name__=field_name,
+                required=False,
+                default=default
+            )]
+
+        text_form.fields = Fields(*text_field)
+
+        return text_form
 
     def get_subforms_for_region(self, region):
         res = []

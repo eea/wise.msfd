@@ -1114,3 +1114,100 @@ t_MarineReportingUnit_Reference_old = Table(
     Column('geomEPSG_4258', NullType),
     schema='spatial'
 )
+
+t_ART13_Measure_OLD = Table(
+    'ART13_Measure_OLD', metadata,
+    Column('CountryCode', Unicode(2)),
+    Column('MeasureCode', Unicode),
+    Column('MeasureOldCode', Unicode),
+    Column('MeasureName', Unicode),
+    Column('MeasureDescription', Unicode),
+    Column('UpdateType', Unicode),
+    Column('MeasureCategory', Unicode),
+    Column('PoliciesConventions', Unicode),
+    Column('PolicyNational', Unicode),
+    Column('ResponsibleCompetentAuthority', Unicode),
+    Column('ResponsibleOrganisation', Unicode),
+    Column('CoordinationLevel', Unicode),
+    Column('RegionalCooperation_countries', Unicode),
+    Column('CEA', Unicode),
+    Column('CEAreference', Unicode),
+    Column('CBA', Unicode),
+    Column('CBAreference', Unicode),
+    Column('Financing', Unicode),
+    Column('RegionSubregion', Unicode),
+    Column('SpatialScope', Unicode),
+    Column('MarineReportingUnit', Unicode),
+    Column('MeasurePurpose', Unicode),
+    Column('Pressures', Unicode),
+    Column('RelevantKTMs', Unicode),
+    Column('RelevantTargets', Unicode),
+    Column('RelatedIndicator', Unicode),
+    Column('GEScomponent', Unicode),
+    Column('Feature', Unicode),
+    Column('Element', Unicode),
+    Column('ImplementationStatus', Unicode),
+    Column('TemporalScope', Unicode),
+    Column('ImplementationDelay', BigInteger),
+    Column('ImplementationReason', Unicode),
+    Column('ReasonDescription', Unicode),
+    Column('ProgressDescription', Unicode),
+    Column('References', Unicode),
+    Column('SnapshotId', BigInteger),
+    Column('ReportingDate', DateTime),
+    Column('Comment', Unicode),
+    schema='data'
+)
+
+
+t_ART13_ReporterInfo_OLD = Table(
+    'ART13_ReporterInfo_OLD', metadata,
+    Column('CountryCode', Unicode(2)),
+    Column('ContactName', Unicode),
+    Column('ContactMail', Unicode),
+    Column('ContactOrganisation', Unicode),
+    Column('SnapshotId', BigInteger),
+    Column('ReportingDate', DateTime),
+    Column('Comment', Unicode),
+    schema='data'
+)
+
+
+t_ART14_Exceptions_OLD = Table(
+    'ART14_Exceptions_OLD', metadata,
+    Column('CountryCode', Unicode(2)),
+    Column('Exception_code', Unicode),
+    Column('ExceptionOldCode', Unicode),
+    Column('Exception_name', Unicode),
+    Column('ExceptionType', Unicode),
+    Column('ExceptionReason', Unicode),
+    Column('GESachieved', Unicode),
+    Column('RelevantPressures', Unicode),
+    Column('RelevantTarget', Unicode),
+    Column('GEScomponent', Unicode),
+    Column('RelevantFeatures', Unicode),
+    Column('RegionSubregion', Unicode),
+    Column('Spatial_scope_geographic_zones', Unicode),
+    Column('MarineReportingUnit', Unicode),
+    Column('JustificationDescription', Unicode),
+    Column('MeasuresAdHoc', Unicode),
+    Column('Mitigation', Unicode),
+    Column('FurtherInformation', Unicode),
+    Column('SnapshotId', BigInteger),
+    Column('ReportingDate', DateTime),
+    Column('Comment', Unicode),
+    schema='data'
+)
+
+
+t_ART14_ReporterInfo_OLD = Table(
+    'ART14_ReporterInfo_OLD', metadata,
+    Column('CountryCode', Unicode(2)),
+    Column('ContactName', Unicode),
+    Column('ContactMail', Unicode),
+    Column('ContactOrganisation', Unicode),
+    Column('SnapshotId', BigInteger),
+    Column('ReportingDate', DateTime),
+    Column('Comment', Unicode),
+    schema='data'
+)
