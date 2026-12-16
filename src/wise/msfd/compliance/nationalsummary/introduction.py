@@ -90,7 +90,8 @@ class AssessmentAreas2018(BaseNatSummaryView):
                 if x.MarineWatersArea
             ]
             mw_total = mw_total and mw_total[0] or 0
-            prop_water = int(round((area / mw_total) * 100))
+            if mw_total:
+                prop_water = int(round((area / mw_total) * 100))
 
         return prop_water
 

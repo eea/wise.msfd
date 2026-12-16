@@ -53,6 +53,7 @@ NO_FACTSHEET_URL_FILENAME_IS_R = "No factsheet url, filename is: %r"
 ERROR_IN_RENDERING_REPORT = "Error in rendering report"
 REPORT_DATA = "Report data"
 MANAGE_DOCUMENT = "/manage_document"
+FILE_NOT_FOUND = ("File not found", None)
 
 logger = logging.getLogger("wise.msfd")
 
@@ -313,7 +314,7 @@ class ReportData2012(BaseView, BaseUtil):
         """Return (factsheet, source_file, multiple_source_files)"""
 
         factsheet = None
-        source_file = ("File not found", None)
+        source_file = FILE_NOT_FOUND
         multiple_source_files = False
 
         if not filename:
@@ -585,7 +586,7 @@ class ReportData2016(ReportData2012):
 
         factsheet = None
 
-        source_file = ("File not found", None)
+        source_file = FILE_NOT_FOUND
         multiple_source_files = False
 
         if fileurl:
@@ -946,7 +947,7 @@ class ReportData2012Secondary(ReportData2012):
         """Return the (factsheet, source_file) of a region report file"""
 
         if not filename:
-            return None, ("File not found", None)
+            return None, FILE_NOT_FOUND
 
         url = get_report_file_url(filename, self.country_code)
         factsheet = None
