@@ -39,6 +39,14 @@ keywords = [
   "connection_string"
 ]
 tags = ["literal-secret"]
+[[rules.allowlists]]
+description = "Environment-variable lookups, Jenkins credential bindings and request-parameter reads are not literals"
+regexTarget = "match"
+regexes = [
+  '''[:=][ \t]*(env|os\.environ\.get|os\.getenv)\s*\(''',
+  '''(password|username)Variable[ \t]*:''',
+  '''\.(form|GET|POST|params)\.get\s*\(''',
+]
 
 [[rules]]
 id = "env-short-secret-assignment"
@@ -51,6 +59,12 @@ keywords = [
   "SECRET"
 ]
 tags = ["env", "literal-secret"]
+[[rules.allowlists]]
+description = "Environment-variable lookups are not literals"
+regexTarget = "match"
+regexes = [
+  '''[:=][ \t]*(env|os\.environ\.get|os\.getenv)\s*\(''',
+]
 
 [[rules]]
 id = "standalone-sk-token"
@@ -80,6 +94,11 @@ description = "Forbidden secret-bearing file committed to repository"
 path = '''(?i)(^|/)(\.env\..*|\.npmrc|\.pypirc|id_rsa|id_ed25519|.*\.(pem|key|p12|pfx|jks|kubeconfig))$'''
 regex = '''(?s).{1,}'''
 tags = ["file", "secret-file"]
+[[rules.allowlists]]
+description = "Committed .env.production only sets public REACT_APP_API_URL/PUBLIC_URL"
+paths = [
+  '''(?i)(^|/)\.env\.production$''',
+]
 
 [[allowlists]]
 description = "Allow Jenkins SonarQube token environment variable reference"
@@ -88,4 +107,11 @@ regexes = [
   '''SONAR_AUTH_TOKEN''',
   '''RANGE_NULL_TOKEN''',
   '''NULL_TOKEN''',
+]
+paths = [
+  # Committed, generated frontend build output (minified chunks + sourcemaps
+  # contain React internals such as __SECRET_INTERNALS_*, not credentials).
+  '''(?i)(^|/)build/.*$''',
+  '''(?i).*\.map$''',
+  '''(?i).*\.chunk\.(js|css)$''',
 ]
