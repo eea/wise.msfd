@@ -22,6 +22,8 @@ from wise.msfd.explorer.providers.article13_2024 import (
     Article13Cycle2024Provider)
 from wise.msfd.explorer.providers.article14_2024 import (
     Article14Cycle2024Provider)
+from wise.msfd.explorer.providers.article1314_combined import (
+    Article1314SummaryProvider)
 from wise.msfd.explorer.providers.article19_2012 import (
     Article19Cycle2012Provider)
 from wise.msfd.explorer.providers.article19_2018 import (
@@ -58,6 +60,11 @@ _BY_KEY = {
     (provider.article, provider.cycle): provider
     for provider in PROVIDERS
 }
+# Synthetic combined provider is summary-only and intentionally not listed in
+# available_providers(): the two real articles remain the public provider
+# catalogue.
+_BY_KEY[(Article1314SummaryProvider.article,
+         Article1314SummaryProvider.cycle)] = Article1314SummaryProvider
 
 
 def normalize_article(article):

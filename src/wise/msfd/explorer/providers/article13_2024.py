@@ -22,6 +22,10 @@ from wise.msfd.explorer.providers.base import (
     Facet,
     MultiValueFacet,
 )
+from wise.msfd.explorer.providers.article1314_summary import (
+    measure_charts,
+    summary_cards,
+)
 from wise.msfd.explorer.providers.groups import (
     ASSESSMENT,
     PROGRAMMES_OF_MEASURES,
@@ -186,3 +190,10 @@ class Article13Cycle2024Provider(BaseProvider):
             group=PROGRAMMES_OF_MEASURES,
         ),
     )
+
+    def _build_summary(self, session):
+        """Filter-aware cards and measure charts for Summary & insights."""
+        return {
+            'cards': summary_cards([self], session),
+            'charts': measure_charts(self, session),
+        }
