@@ -18,12 +18,18 @@ from wise.msfd.explorer.providers.article9_2018 import (
     Article9Cycle2018Provider)
 from wise.msfd.explorer.providers.article9_2024 import (
     Article9Cycle2024Provider)
+from wise.msfd.explorer.providers.article13_2018 import (
+    Article13Cycle2018Provider)
 from wise.msfd.explorer.providers.article13_2024 import (
     Article13Cycle2024Provider)
+from wise.msfd.explorer.providers.article14_2018 import (
+    Article14Cycle2018Provider)
 from wise.msfd.explorer.providers.article14_2024 import (
     Article14Cycle2024Provider)
 from wise.msfd.explorer.providers.article1314_combined import (
     Article1314SummaryProvider)
+from wise.msfd.explorer.providers.article1314_combined_2018 import (
+    Article1314SummaryProvider2018)
 from wise.msfd.explorer.providers.article19_2012 import (
     Article19Cycle2012Provider)
 from wise.msfd.explorer.providers.article19_2018 import (
@@ -42,7 +48,9 @@ PROVIDERS = (
     Article9Cycle2018Provider,
     Article9Cycle2024Provider,
     Article13Cycle2024Provider,
+    Article13Cycle2018Provider,
     Article14Cycle2024Provider,
+    Article14Cycle2018Provider,
     Article19Cycle2012Provider,
     Article19Cycle2018Provider,
     Article19Cycle2020Provider,
@@ -65,6 +73,10 @@ _BY_KEY = {
 # catalogue.
 _BY_KEY[(Article1314SummaryProvider.article,
          Article1314SummaryProvider.cycle)] = Article1314SummaryProvider
+_BY_KEY[(Article1314SummaryProvider2018.article,
+         Article1314SummaryProvider2018.cycle)] = (
+    Article1314SummaryProvider2018
+)
 
 
 def normalize_article(article):

@@ -142,6 +142,11 @@ class Column(object):
         return self._sortable and self.static is None
 
 
+def _has_text(value):
+    """Whether a database value is a non-blank display value."""
+    return value is not None and bool(to_text(value).strip())
+
+
 class Facet(object):
     """A multi-select (checkboxes) filter of an article/reporting cycle."""
 
@@ -204,7 +209,7 @@ class Facet(object):
         seen = set()
 
         for value, count in query:
-            if value is None:
+            if not _has_text(value):
                 continue
 
             seen.add(value)
@@ -220,9 +225,10 @@ class Facet(object):
                 'selected': value in selected,
             })
 
-        # keep selected values visible even when they dropped to zero
+        # keep selected values visible even when they dropped to zero, but
+        # never expose blank/null values as filter options
         for value in selected:
-            if value in seen:
+            if not _has_text(value) or value in seen:
                 continue
 
             options.append({
