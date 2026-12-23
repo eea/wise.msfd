@@ -6,6 +6,8 @@ data of the MSFD data explorer::
 
     GET /++api++/<site>/@msfd-explorer?article=4&cycle=2024&view=filters
     GET /++api++/<site>/@msfd-explorer?article=4&cycle=2024&view=data&page=0
+    GET /++api++/<site>/@msfd-explorer?article=13/14&cycle=2024&view=summary
+        &record_types=13,14
 
 Filter selections are passed as repeated (or comma separated) query params,
 named after the facet they belong to, e.g.::
@@ -109,6 +111,15 @@ class MsfdExplorerGet(Service):
                 'error': 'No explorer provider for article=%s cycle=%s.' % (
                     article, cycle
                 ),
+            }
+
+        summary_only = getattr(provider_class, 'summary_only', False)
+        if summary_only and view != 'summary':
+            self.request.response.setStatus(404)
+
+            return {
+                'error': 'The combined Article 13/14 provider is '
+                         'summary-only.',
             }
 
         provider = provider_class(

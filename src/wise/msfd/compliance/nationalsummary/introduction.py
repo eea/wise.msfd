@@ -1,4 +1,4 @@
-#pylint: skip-file
+# pylint: skip-file
 from __future__ import absolute_import
 import logging
 from collections import defaultdict, namedtuple
@@ -116,6 +116,7 @@ class AssessmentAreas2018(BaseNatSummaryView):
 
         return ', '.join(descr_list_norm)
 
+    @db.use_db_session('2018')
     def get_data(self):
         mapper_class = sql2018.MRUsPublication
         # mc_mru_descr = sql2018.MarineReportingUnit
@@ -188,7 +189,7 @@ class AssessmentAreas2018(BaseNatSummaryView):
             x[2]
             for x in marine_waters_data
             if x[0] == self.country_code
-         ])
+        ])
 
         # for better query speed we get only these columns
         col_names = ('Country', 'rZoneId', 'thematicId', 'nameTxtInt',
@@ -364,7 +365,7 @@ class ReportingHistoryTable(BaseNatSummaryView):
             country_code = 'GR'
 
         if country_code == 'UK':
-            country_code = 'GB'            
+            country_code = 'GB'
 
         mc = sql2018.ReportingHistory
         conditions = [
@@ -467,7 +468,7 @@ class ReportingHistoryTable(BaseNatSummaryView):
                         self.get_data_by_obligations(obligations),
                         show_header=self.show_header)
             for obligations in self.all_obligations
-            ]
+        ]
 
         # needed for odt export, which is not used anymore
         # self.report_hystory_data = self.allrows[0].rows
@@ -499,7 +500,7 @@ class ReportedInformationTable(BaseNatSummaryView):
         country_code = self.country_code
 
         # if country_code == 'UK':
-            # country_code = 'GB'
+        # country_code = 'GB'
 
         _, res = db.get_all_records(
             mc,
@@ -629,7 +630,7 @@ class Introduction(BaseNatSummaryView):
         # column_names = ['Country', 'Subregion', 'Area_km2', 'Type']
 
         # cnt, data = db.get_all_specific_columns(
-            # [getattr(sql2018.t_MarineWaters.c, c) for c in column_names]
+        # [getattr(sql2018.t_MarineWaters.c, c) for c in column_names]
         # )
 
         return data
@@ -657,7 +658,7 @@ class Introduction(BaseNatSummaryView):
 
         if not value:
             types = ['Total']
-            value = self.__get_water_seabed_value(types)    
+            value = self.__get_water_seabed_value(types)
 
         return value
 

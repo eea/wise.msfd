@@ -25,6 +25,8 @@ from wise.msfd.explorer.providers.article13_2024 import (
     Article13Cycle2024Provider)
 from wise.msfd.explorer.providers.article14_2024 import (
     Article14Cycle2024Provider)
+from wise.msfd.explorer.providers.article1314_combined import (
+    Article1314SummaryProvider)
 from wise.msfd.explorer.providers.registry import (
     available_providers, get_provider_class)
 
@@ -166,6 +168,10 @@ class P14(SqliteProviderMixin, Article14Cycle2024Provider):
     mapper = art14_exceptions
 
 
+class PCombined(SqliteProviderMixin, Article1314SummaryProvider):
+    provider_classes = (P13, P14)
+
+
 # ---------------------------------------------------------------------------
 # assertions
 # ---------------------------------------------------------------------------
@@ -191,6 +197,10 @@ def test_registry_lists_both_providers():
     assert by_article['14']['articleSlug'] == 'exceptions'
     assert get_provider_class('13', '2024') is Article13Cycle2024Provider
     assert get_provider_class('14', '2024') is Article14Cycle2024Provider
+
+
+def test_registry_includes_combined_summary_provider():
+    assert get_provider_class('13/14', '2024') is Article1314SummaryProvider
 
 
 def test_facets_travel_with_their_group():
@@ -345,6 +355,102 @@ def test_packed_columns_serialize_items():
     assert 'PCP' in policies and 'WFD' in policies
     assert codes(P13(selections={'source_policy': ['WFD']}, page=0,
                      page_size=10)) == ['FI-WFD20']
+
+
+def test_measure_and_exception_summaries():
+    measures = P13(selections={}).build_summary()
+    assert [item['key'] for item in measures['cards']] == [
+        'mru_count', 'member_states', 'regions',
+    ]
+    assert [item['value'] for item in measures['cards']] == [3, 2, 2]
+    assert all(item['valueOf'] is None for item in measures['cards'])
+    assert [chart['key'] for chart in measures['charts']] == [
+        'measure_category', 'implementation_status', 'update_type',
+        'source_policy',
+    ]
+    policies = {
+        point['label']: point['value']
+        for point in measures['charts'][-1]['points']
+    }
+    assert policies == {'PCP': 1, 'OSPC': 1, 'WFD': 1}
+
+    exceptions = P14(selections={}).build_summary()
+    assert [item['value'] for item in exceptions['cards']] == [2, 2, 1]
+    assert [chart['key'] for chart in exceptions['charts']] == [
+        'exception_type',
+    ]
+
+
+def test_combined_summary_unions_cards_and_filters_charts_by_record_type():
+    both = PCombined(selections={'record_types': ['13', '14']}).build_summary()
+    assert [item['value'] for item in both['cards']] == [5, 2, 2]
+    assert [chart['key'] for chart in both['charts']] == [
+        'measure_category', 'implementation_status', 'update_type',
+        'source_policy', 'exception_type',
+    ]
+
+    measures = PCombined(selections={'record_types': ['13']}).build_summary()
+    assert [item['value'] for item in measures['cards']] == [3, 2, 2]
+    assert len(measures['charts']) == 4
+
+    exceptions = PCombined(selections={'record_types': ['14']}).build_summary()
+    assert [item['value'] for item in exceptions['cards']] == [2, 2, 1]
+    assert [chart['key'] for chart in exceptions['charts']] == [
+        'exception_type',
+    ]
+
+
+def test_combined_summary_keeps_article_specific_filters_scoped():
+    summary = PCombined(selections={
+        'record_types': ['13', '14'],
+        'measure_category': ['Category 2'],
+    }).build_summary()
+
+    # The measure chart is narrowed, while the exception chart still uses all
+    # exceptions because measure_category is not an Article 14 facet.
+    category = summary['charts'][0]
+    assert sum(point['value'] for point in category['points']) == 1
+    exception_type = summary['charts'][-1]
+    assert sum(point['value'] for point in exception_type['points']) == 2
+
+
+def test_summary_omits_blank_groups_and_counts_policy_tokens():
+    # Use a transaction so this extra row cannot affect the other harness
+    # assertions, which intentionally share the seeded session.
+    session.execute(art13_measure.insert(), {
+        'row_id': 99,
+        'CountryCode': 'ES',
+        'MeasureCode': 'TEMP-SUMMARY',
+        'MeasureCategory': '',
+        'UpdateType': '',
+        'ImplementationStatus': '',
+        'PoliciesConventions': (
+            'PCP;WFD;PCP;POL1;POL2;POL3;POL4;POL5;POL6'
+        ),
+        'RegionSubregion': '',
+        'MarineReportingUnit': '',
+    })
+    session.flush()
+
+    try:
+        summary = P13(selections={}).build_summary()
+        for chart in summary['charts']:
+            assert all(point['label'] for point in chart['points'])
+
+        policy_points = summary['charts'][-1]['points']
+        assert len(policy_points) == 5
+        assert [point['value'] for point in policy_points] == sorted(
+            (point['value'] for point in policy_points), reverse=True
+        )
+        policies = {
+            point['label']: point['value'] for point in policy_points
+        }
+        # PCP occurs in the seeded first row and twice in the temporary row;
+        # a repeated token in one cell still contributes only once.
+        assert policies['PCP'] == 2
+        assert policies['WFD'] == 2
+    finally:
+        session.rollback()
 
 
 def test_all_rows_download():

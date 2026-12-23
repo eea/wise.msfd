@@ -22,6 +22,10 @@ from wise.msfd.explorer.providers.base import (
     Facet,
     MultiValueFacet,
 )
+from wise.msfd.explorer.providers.article1314_summary import (
+    exception_charts,
+    summary_cards,
+)
 from wise.msfd.explorer.providers.groups import EXCEPTIONS
 from wise.msfd.explorer.providers.shared import SHARED_FACETS
 from wise.msfd.explorer.providers.status_labels import (
@@ -119,3 +123,10 @@ class Article14Cycle2024Provider(BaseProvider):
             group=EXCEPTIONS,
         ),
     )
+
+    def _build_summary(self, session):
+        """Filter-aware cards and the exception-type chart."""
+        return {
+            'cards': summary_cards([self], session),
+            'charts': exception_charts(self, session),
+        }
